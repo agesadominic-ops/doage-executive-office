@@ -1,0 +1,17 @@
+{
+  "name": "doage-executive-office",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm --filter @doage/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @doage/db migrate",
+    "db:test": "pnpm --filter @doage/db test:sql",
+    "db:seed": "pnpm --filter @doage/db seed",
+    "worker": "pnpm --filter @doage/worker start"
+  }
+}

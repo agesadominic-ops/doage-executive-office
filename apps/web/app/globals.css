@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* DOAGE "Sovereign" brand: navy, gold, ivory. See public/brand/README.md */
+@theme {
+  --color-navy-950: #0a1320;
+  --color-navy-900: #0e1a2b;
+  --color-navy-800: #1a2a42;
+  --color-navy-700: #2a3d5c;
+  --color-navy-100: #e3e7ee;
+  --color-navy-50: #f0f2f6;
+  --color-gold-600: #957338;
+  --color-gold-500: #b08d4c;
+  --color-gold-400: #c9a45e;
+  --color-gold-100: #f3ead8;
+  --color-ivory-50: #f7f4ec;
+  --color-ivory-100: #f4efe4;
+  --color-ink: #141c2b;
+  --color-muted: #3c4658;
+  --color-muted-dark: #b9bfcb;
+  --color-line: #ddd8cb;
+  --color-danger: #b42318;
+  --color-warning: #b54708;
+  --color-success: #067647;
+
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 0.75rem;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-ivory-50 text-ink antialiased; }
+  h1, h2, h3 { @apply font-display tracking-tight; }
+  :focus-visible { outline: 2px solid var(--color-gold-500); outline-offset: 2px; }
+}

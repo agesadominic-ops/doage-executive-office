@@ -1,0 +1,25 @@
+{
+  "name": "@doage/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "node scripts/migrate.mjs",
+    "seed": "node scripts/seed.mjs",
+    "test:sql": "vitest run --config vitest.config.ts",
+    "test": "vitest run --config vitest.config.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "echo 'db: no lint target'"
+  },
+  "dependencies": {
+    "graphile-worker": "^0.18.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@doage/core": "workspace:*",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}
