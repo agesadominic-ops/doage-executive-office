@@ -1,4 +1,4 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
@@ -31,6 +31,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       { href: "/portfolio", label: "Portfolio", icon: <Briefcase size={i} /> },
       ...office.businesses.map((b) => ({ href: `/businesses/${b.slug}`, label: b.name, icon: <span className="block size-[18px]" /> })),
     ] },
+    { title: "AI Executive Committee", links: [{ href: "/decisions", label: "Decision Room", icon: <Gavel size={i} /> }] },
     { title: "Knowledge Centre", links: [{ href: "/knowledge", label: "Documents and knowledge", icon: <Library size={i} /> }] },
     { title: "Administration", links: [
       ...(office.can("members.manage") ? [{ href: "/settings/team", label: "Team and access", icon: <Users size={i} /> }] : []),
@@ -59,6 +60,8 @@ export default async function OfficeLayout({ children }: { children: React.React
           {office.businesses.map((b) => (
             <NavLink key={b.id} href={`/businesses/${b.slug}`}><span className="ml-7 truncate">{b.name}</span></NavLink>
           ))}
+          <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">AI Executive Committee</p>
+          <NavLink href="/decisions"><Gavel size={16} /> Decision Room</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Knowledge Centre</p>
           <NavLink href="/knowledge"><Library size={16} /> Documents and knowledge</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Administration</p>
