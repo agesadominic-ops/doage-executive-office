@@ -125,3 +125,18 @@ describe("opportunity radar", () => {
     expect(await visible(outsider, id)).toBe(0);
   });
 });
+
+describe("opportunity radar and mail triage", () => {
+  it("ignores threads marked as noise or FYI when looking for missing replies", async () => {
+    const make = async (triage: string | null) => (await pool.query(
+      "insert into public.matters (org_id, title, status, triage, last_activity_at, owner_membership_id) values ($1, $2, 'awaiting_my_response', $3, now() - interval '9 days', $4) returning id",
+      [org, `Thread ${triage ?? "unreviewed"}`, triage, ownerMembership],
+    )).rows[0].id as string;
+    const ids = { noise: await make("noise"), fyi: await make("fyi"), reply: await make("needs_reply"), none: await make(null) };
+    await refresh();
+    expect(await signal(`unanswered_email:${ids.noise}`)).toBeUndefined();
+    expect(await signal(`unanswered_email:${ids.fyi}`)).toBeUndefined();
+    expect((await signal(`unanswered_email:${ids.reply}`)).importance).toBe("high");
+    expect(await signal(`unanswered_email:${ids.none}`)).toBeDefined();
+  });
+});
