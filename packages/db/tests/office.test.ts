@@ -82,7 +82,7 @@ describe("executive office", () => {
     };
     await pool.query("select app.record_matter_insight($1, $2)", [matterId, JSON.stringify(insight)]);
     await pool.query("select app.record_matter_insight($1, $2)", [matterId, JSON.stringify(insight)]);
-    const rows = await pool.query("select direction, description, detected_by, owner_membership_id from public.commitments order by created_at");
+    const rows = await pool.query("select direction, description, detected_by, owner_membership_id from public.commitments where org_id = $1 order by created_at", [org]);
     expect(rows.rows.map((r) => [r.direction, r.detected_by])).toEqual([["mine", "manual"], ["theirs", "ai"]]);
     expect(rows.rows[1].owner_membership_id).toBe(ownerMembership);
   });
@@ -94,7 +94,7 @@ describe("executive office", () => {
     expect(outsiderSees.rows[0].n).toBe(0);
 
     await asUser(pool, owner, (c) => c.query("update public.commitments set status = 'done' where direction = 'mine'"));
-    const done = await pool.query("select completed_at from public.commitments where direction = 'mine'");
+    const done = await pool.query("select completed_at from public.commitments where org_id = $1 and direction = 'mine'", [org]);
     expect(done.rows[0].completed_at).not.toBeNull();
 
     const delAi = await probe(pool, owner, (c) => c.query("delete from public.commitments where detected_by = 'ai' returning id"));

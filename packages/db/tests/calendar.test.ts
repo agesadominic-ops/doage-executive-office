@@ -104,3 +104,42 @@ describe("calendar sync", () => {
     ]);
   });
 });
+
+describe("schedule a meeting with anyone", () => {
+  const schedule = (s: Session, start: string, guests: unknown) => asUser(pool, s, async (c) =>
+    (await c.query("select public.schedule_meeting($1, 'Pilot follow-up', $2::timestamptz, 45, $3, 'Zoom', 'Agree next steps') as id", [org, start, JSON.stringify(guests)])).rows[0].id as string);
+
+  it("invites each person by email, copies the host, and blocks the time on booking pages", async () => {
+    const day = (await pool.query("select (current_date + 4)::text d")).rows[0].d as string;
+    const id = await schedule(owner, `${day}T12:00:00+03:00`, [
+      { name: "Wanjiru", email: "Wanjiru@Example.com" }, { email: "wanjiru@example.com" }, { name: "Peter", email: "peter@example.org" },
+    ]);
+    const mails = (await pool.query("select kind, to_address, payload ->> 'guest_name' g from public.outbound_emails where related_id = $1 order by kind, to_address", [id])).rows;
+    expect(mails).toEqual([
+      { kind: "meeting_invite", to_address: "peter@example.org", g: "Peter" },
+      { kind: "meeting_invite", to_address: "wanjiru@example.com", g: "Wanjiru" },
+      { kind: "meeting_invite_host", to_address: expect.stringContaining("@"), g: null },
+    ]);
+    const slots = (await pool.query(
+      "select to_char(starts_at at time zone 'Africa/Nairobi', 'HH24:MI') t from public.booking_slots($1, $2::date, 1)", [typeId, day])).rows.map((r) => r.t);
+    expect(slots).not.toContain("12:15");
+    expect(slots).toContain("13:00");
+
+    await expect(probe(pool, member, (c) => c.query("select public.cancel_scheduled_meeting($1)", [id]))).rejects.toThrow(/Not found/);
+    await asUser(pool, owner, (c) => c.query("select public.cancel_scheduled_meeting($1)", [id]));
+    const cancelled = (await pool.query("select count(*)::int n from public.outbound_emails where related_id = $1 and kind = 'meeting_invite_cancelled'", [id])).rows[0].n;
+    expect(cancelled).toBe(2);
+    const audit = (await pool.query("select action from public.audit_events where target_id = $1 order by created_at", [id])).rows.map((r) => r.action);
+    expect(audit).toEqual(["meeting.scheduled", "meeting.cancelled"]);
+  });
+
+  it("checks the people, the time and who may schedule", async () => {
+    const later = new Date(Date.now() + 86_400_000).toISOString();
+    await expect(schedule(owner, later, [{ email: "not-an-email" }])).rejects.toThrow(/Check the email address/);
+    await expect(schedule(owner, later, [])).rejects.toThrow(/between 1 and 20/);
+    await expect(schedule(owner, "2020-01-01T10:00:00Z", [{ email: "a@b.co" }])).rejects.toThrow(/has not passed/);
+    const viewer = await createUser(pool, "CalViewer");
+    await addMember(pool, org, viewer, "viewer");
+    await expect(schedule(viewer, later, [{ email: "a@b.co" }])).rejects.toThrow(/permission/);
+  });
+});

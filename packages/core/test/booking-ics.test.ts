@@ -30,3 +30,21 @@ describe("booking calendar files", () => {
     expect(calendarFileFor("booking_received", p)).toBeNull();
   });
 });
+
+describe("meeting invitations", () => {
+  const inv = {
+    invite_id: "0194-inv", title: "Pilot follow-up", starts_at: "2026-12-20T09:00:00Z", ends_at: "2026-12-20T09:45:00Z",
+    host_name: "Dominic Kavugwi", host_email: "dkavugwi@doage.co.ke", agenda: "Agree next steps",
+    guests: [{ name: "Wanjiru", email: "wanjiru@example.com" }, { email: "peter@example.org" }],
+  };
+  it("sends guests a real invitation with organiser and attendees", async () => {
+    const { inviteIcs, calendarFileFor } = await import("../../../supabase/functions/mail-send/ics");
+    const f = calendarFileFor("meeting_invite", inv)!;
+    expect(f.method).toBe("REQUEST");
+    const comp = new ICAL.Component(ICAL.parse(f.content)).getFirstSubcomponent("vevent")!;
+    expect(String(comp.getFirstPropertyValue("organizer"))).toBe("mailto:dkavugwi@doage.co.ke");
+    expect(comp.getAllProperties("attendee").map((a) => String(a.getFirstValue()))).toEqual(["mailto:wanjiru@example.com", "mailto:peter@example.org"]);
+    expect(inviteIcs(inv, false, true).method).toBe("PUBLISH");
+    expect(calendarFileFor("meeting_invite_cancelled", inv)?.content).toContain("STATUS:CANCELLED");
+  });
+});
