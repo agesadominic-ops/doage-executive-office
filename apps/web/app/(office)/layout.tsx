@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
@@ -28,6 +28,8 @@ export default async function OfficeLayout({ children }: { children: React.React
           {office.businesses.map((b) => (
             <NavLink key={b.id} href={`/businesses/${b.slug}`}><span className="ml-7 truncate">{b.name}</span></NavLink>
           ))}
+          <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Knowledge Centre</p>
+          <NavLink href="/knowledge"><Library size={16} /> Documents and knowledge</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Administration</p>
           {office.can("members.manage") ? <NavLink href="/settings/team"><Users size={16} /> Team and access</NavLink> : null}
           <NavLink href="/settings/mail"><AtSign size={16} /> Mail accounts</NavLink>
@@ -61,6 +63,7 @@ export default async function OfficeLayout({ children }: { children: React.React
             <Link href="/matters">Matters</Link>
             <Link href="/mail">Mail</Link>
             <Link href="/portfolio">Portfolio</Link>
+            <Link href="/knowledge">Knowledge</Link>
             <Link href="/settings/organisation">Settings</Link>
           </nav>
         </header>
