@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { requireOffice } from "@/lib/context";
+import { isMfaFresh, requireOffice } from "@/lib/context";
 import { formatDateTime } from "@/lib/utils";
 import { addMailAccount, changeMailPassword, removeMailAccount, setMailAccountStatus } from "./actions";
 
@@ -34,7 +34,7 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
     .order("created_at")
     .returns<Account[]>();
   const accounts = data ?? [];
-  const mfaFresh = office.lastMfaAt !== null && Date.now() / 1000 - office.lastMfaAt < 9 * 60;
+  const mfaFresh = isMfaFresh(office, 9);
   const tz = office.profile.timezone;
 
   return (

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
@@ -52,11 +53,11 @@ export default async function OfficeLayout({ children }: { children: React.React
           <img src="/brand/doage-logo-horizontal-on-light.svg" alt="DOAGE Executive Office" className="h-8 lg:hidden" />
           <BusinessSwitcher businesses={office.businesses} selected={office.selectedBusiness?.slug ?? null} action={selectBusiness} />
           <nav className="flex gap-3 text-sm lg:hidden" aria-label="Mobile">
-            <a href="/today">Today</a>
-            <a href="/agenda">Agenda</a>
-            <a href="/mail">Mail</a>
-            <a href="/portfolio">Portfolio</a>
-            <a href="/settings/organisation">Settings</a>
+            <Link href="/today">Today</Link>
+            <Link href="/agenda">Agenda</Link>
+            <Link href="/mail">Mail</Link>
+            <Link href="/portfolio">Portfolio</Link>
+            <Link href="/settings/organisation">Settings</Link>
           </nav>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 lg:px-8">{children}</main>

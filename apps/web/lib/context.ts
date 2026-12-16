@@ -104,6 +104,11 @@ export const requireOffice = cache(async () => {
 
 export type Office = Awaited<ReturnType<typeof requireOffice>>;
 
+/** True when the user verified their authenticator in the last `minutes`. */
+export function isMfaFresh(office: Office, minutes = 10) {
+  return office.lastMfaAt !== null && Date.now() / 1000 - office.lastMfaAt < minutes * 60;
+}
+
 /** Redirects to a fresh MFA check unless the user verified TOTP in the last `minutes`. */
 export async function requireRecentMfa(office: Office, returnTo: string, minutes = 10) {
   const fresh = office.lastMfaAt !== null && Date.now() / 1000 - office.lastMfaAt < minutes * 60;
