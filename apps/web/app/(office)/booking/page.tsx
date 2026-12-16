@@ -58,7 +58,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
       <Notice>
-        For now, guests aren&apos;t emailed automatically, and your Google or Outlook calendar isn&apos;t checked. Add busy times below, and reply to guests from your mail. The site must also be opened to the public before outside guests can reach your booking link.
+        Guests get emails when they book and when you confirm, decline or cancel, sent from the mailbox chosen under Mail accounts. Your Google or Outlook calendar isn&apos;t checked yet, so add busy times below.
       </Notice>
 
       {pages.length > 1 ? (

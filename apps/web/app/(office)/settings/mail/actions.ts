@@ -116,3 +116,13 @@ export async function removeMailAccount(form: FormData) {
   revalidatePath(BACK);
   done(BACK, "Mailbox removed. Its stored password and synced mail have been deleted.");
 }
+
+export async function setSystemSender(form: FormData) {
+  const office = await requireOffice();
+  const id = str(form, "account_id");
+  if (id && !/^[0-9a-f-]{36}$/.test(id)) fail(BACK, "That mailbox was not found.");
+  const { error } = await office.supabase.rpc("set_system_sender", { p_org: office.org.id, p_account: id || null });
+  if (error) fail(BACK, explain(error));
+  revalidatePath(BACK);
+  done(BACK, id ? "Sending mailbox saved. Waiting emails are being sent now." : "System email turned off. Emails will wait until you choose a mailbox.");
+}
