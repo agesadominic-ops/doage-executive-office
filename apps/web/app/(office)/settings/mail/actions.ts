@@ -96,6 +96,18 @@ export async function setMailAccountStatus(form: FormData) {
   done(BACK, status === "paused" ? "Syncing paused." : "Syncing resumed.");
 }
 
+export async function setMailAccountBusiness(form: FormData) {
+  const office = await requireOffice();
+  const businessId = str(form, "business_id") || null;
+  if (businessId && !office.businesses.some((b) => b.id === businessId)) fail(BACK, "That business was not found.");
+  const { error, count } = await office.supabase.from("mail_accounts").update({ business_id: businessId }, { count: "exact" }).eq("id", str(form, "id"));
+  if (error) fail(BACK, explain(error));
+  if (!count) fail(BACK, "Only the person who connected a mailbox can change it.");
+  revalidatePath(BACK);
+  revalidatePath("/matters");
+  done(BACK, "Mailbox business saved. Its open matters moved with it.");
+}
+
 export async function removeMailAccount(form: FormData) {
   const office = await requireOffice();
   const { error, count } = await office.supabase.from("mail_accounts").delete({ count: "exact" }).eq("id", str(form, "id"));

@@ -35,7 +35,7 @@ function clean(text: string | null | undefined) {
   return text.replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() || null;
 }
 
-async function toRow(uid: number, seen: boolean, source: Uint8Array) {
+async function toRow(uid: number, flags: Set<string> | undefined, source: Uint8Array) {
   const p = await simpleParser(source, { skipImageLinks: true, skipTextToHtml: true });
   const from = p.from?.value[0];
   const body = clean(p.text) ?? clean(typeof p.html === "string" ? p.html.replace(/<[^>]+>/g, " ") : null);
@@ -52,7 +52,8 @@ async function toRow(uid: number, seen: boolean, source: Uint8Array) {
     snippet: body ? body.replace(/\s+/g, " ").slice(0, 280) : null,
     body_text: body ? body.slice(0, 50_000) : null,
     has_attachments: p.attachments.some((a: { contentDisposition?: string }) => a.contentDisposition === "attachment"),
-    is_read: seen,
+    is_read: flags?.has("\\Seen") ?? false,
+    is_answered: flags?.has("\\Answered") ?? false,
   };
 }
 
@@ -93,14 +94,27 @@ async function syncAccount(accountId: string) {
       const rows = [];
       if (batch.length) {
         for await (const m of client.fetch(batch, { uid: true, flags: true, source: { maxLength: MAX_SOURCE_BYTES } }, { uid: true })) {
-          if (m.source) rows.push(await toRow(m.uid, m.flags?.has("\\Seen") ?? false, m.source));
+          if (m.source) rows.push(await toRow(m.uid, m.flags, m.source));
         }
       }
       const newLast = batch.length ? Math.max(floor, ...batch) : floor;
       const [{ n }] = await sql`select app.record_mail_messages(${accountId}, ${uidValidity}, ${newLast}, ${sql.json(rows)}) as n`;
       const remaining = pending.length - batch.length;
       // More to fetch: queue the next batch now instead of waiting for the schedule.
-      if (remaining > 0) await sql`select app.request_mail_sync(${accountId})`;
+      if (remaining > 0) {
+        await sql`select app.request_mail_sync(${accountId})`;
+      } else {
+        // Caught up: refresh read/answered flags for recent mail, so replies sent from any
+        // mail client move matters to Awaiting External Response.
+        const recent = (await client.search({ since: new Date(Date.now() - c.sync_days * 86_400_000) }, { uid: true })) || [];
+        if (recent.length) {
+          const flags = [];
+          for await (const m of client.fetch(recent, { uid: true, flags: true }, { uid: true })) {
+            flags.push({ uid: m.uid, seen: m.flags?.has("\\Seen") ?? false, answered: m.flags?.has("\\Answered") ?? false });
+          }
+          await sql`select app.record_mail_flags(${accountId}, ${sql.json(flags)})`;
+        }
+      }
       return { stored: n, remaining };
     } finally {
       lock.release();

@@ -64,6 +64,7 @@ describe("toStoredMessage", () => {
       message_id: "<abc@bank.example>",
       sent_at: "2026-12-15T06:00:00.000Z",
       is_read: true,
+      is_answered: false,
       has_attachments: false,
     });
     expect(m.snippet).toBe("Hello Dominic, Can we confirm the pilot dates?");

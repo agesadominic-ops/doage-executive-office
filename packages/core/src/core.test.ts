@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MATTER_STATUSES, OPEN_MATTER_STATUSES, daysWaiting, matterUrgency } from "./matters";
 import { agendaGaps, assignableRoles, HUMAN_ONLY_PERMISSIONS, isOverdue, roleHas, ROLES, slugify, todayIn } from "./index";
 
 describe("roles", () => {
@@ -44,5 +45,23 @@ describe("agenda", () => {
   it("uses Nairobi time for today's date", () => {
     // 22:30 UTC on 15 Dec is 01:30 on 16 Dec in Nairobi (UTC+3)
     expect(todayIn("Africa/Nairobi", new Date("2026-12-15T22:30:00Z"))).toBe("2026-12-16");
+  });
+});
+
+
+describe("matters", () => {
+  it("has the eight statuses from the brief, two of them closed", () => {
+    expect(MATTER_STATUSES).toHaveLength(8);
+    expect(OPEN_MATTER_STATUSES).not.toContain("resolved");
+    expect(OPEN_MATTER_STATUSES).not.toContain("closed");
+    expect(OPEN_MATTER_STATUSES).toHaveLength(6);
+  });
+  it("puts overdue and replies owed first", () => {
+    const sorted = [...MATTER_STATUSES].sort((a, b) => matterUrgency(a) - matterUrgency(b));
+    expect(sorted.slice(0, 2)).toEqual(["overdue", "awaiting_my_response"]);
+  });
+  it("counts whole days waiting", () => {
+    expect(daysWaiting("2026-12-10T10:00:00Z", new Date("2026-12-16T09:00:00Z"))).toBe(5);
+    expect(daysWaiting("2026-12-17T10:00:00Z", new Date("2026-12-16T09:00:00Z"))).toBe(0);
   });
 });

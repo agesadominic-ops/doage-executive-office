@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
-import { isOverdue, todayIn } from "@doage/core";
+import { daysWaiting, isOverdue, matterUrgency, todayIn } from "@doage/core";
 import { AgendaList, type AgendaRow } from "@/components/office/agenda-list";
+import { MATTER_COLUMNS, MatterList, type MatterRow } from "@/components/office/matter-list";
 import { Card, CardBody, CardHeader, Notice } from "@/components/ui/card";
 import { requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { setActionStatus } from "../agenda/actions";
+import { setMatterStatus } from "../matters/actions";
 
 export const metadata = { title: "Today" };
 
@@ -28,21 +30,41 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     .order("due_date", { ascending: true, nullsFirst: false })
     .limit(200);
   if (office.selectedBusiness) q = q.eq("business_id", office.selectedBusiness.id);
-  const [{ data: items }, people, { count: memberCount }] = await Promise.all([
+  let mq = office.supabase
+    .from("matters")
+    .select(MATTER_COLUMNS)
+    .eq("org_id", office.org.id)
+    .not("status", "in", "(resolved,closed)")
+    .order("last_activity_at", { ascending: false })
+    .limit(300);
+  if (office.selectedBusiness) mq = mq.eq("business_id", office.selectedBusiness.id);
+  const [{ data: items }, people, { count: memberCount }, { data: matterRows }, { count: mailboxCount }] = await Promise.all([
     q.returns<AgendaRow[]>(),
     listPeople(office),
     office.supabase.from("memberships").select("id", { count: "exact", head: true }).eq("org_id", office.org.id),
+    mq.returns<MatterRow[]>(),
+    office.supabase.from("mail_accounts").select("id", { count: "exact", head: true }).eq("org_id", office.org.id),
   ]);
+  const matters = matterRows ?? [];
+  const now = new Date();
+  const repliesOwed = matters
+    .filter((m) => m.status === "overdue" || m.status === "awaiting_my_response" || m.status === "new")
+    .sort((a, b) => matterUrgency(a.status) - matterUrgency(b.status) || b.last_activity_at.localeCompare(a.last_activity_at));
+  const waitingOn = matters
+    .filter((m) => m.status === "awaiting_external_response" || m.status === "delegated")
+    .sort((a, b) => a.last_activity_at.localeCompare(b.last_activity_at));
+  const newToday = matters.filter((m) => daysWaiting(m.last_activity_at, now) === 0 && m.status === "awaiting_my_response");
+  const overdueMatters = matters.filter((m) => m.status === "overdue");
   const open = items ?? [];
   const overdue = open.filter((i) => isOverdue(i, today));
   const dueToday = open.filter((i) => i.due_date === today);
-  const mine = open.filter((i) => i.owner_membership_id === office.membership.id);
   const focus = [...overdue, ...dueToday.filter((i) => !overdue.includes(i))].slice(0, 8);
 
   const setup = [
     { done: office.aal === "aal2", label: "Turn on two-factor authentication", href: "/settings/security" },
     { done: office.businesses.length > 0, label: "Add your businesses", href: "/portfolio" },
     { done: (memberCount ?? 0) > 1, label: "Invite an assistant or colleague", href: "/settings/team", show: office.can("members.manage") },
+    { done: (mailboxCount ?? 0) > 0, label: "Connect your mailboxes", href: "/settings/mail" },
     { done: open.length > 0, label: "Put your first actions on the agenda", href: "/agenda" },
   ].filter((s) => s.show !== false);
 
@@ -60,12 +82,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       <div className="grid gap-4 sm:grid-cols-4">
         {[
-          { label: "Overdue", value: overdue.length, tone: overdue.length ? "text-danger" : "text-navy-900" },
-          { label: "Due today", value: dueToday.length, tone: "text-navy-900" },
-          { label: "Owned by you", value: mine.length, tone: "text-navy-900" },
-          { label: "Open actions", value: open.length, tone: "text-navy-900" },
+          { label: "Replies owed", value: repliesOwed.length, tone: repliesOwed.length ? "text-warning" : "text-navy-900", href: "/matters" },
+          { label: "Waiting on others", value: waitingOn.length, tone: "text-navy-900", href: "/matters?view=waiting" },
+          { label: "Overdue", value: overdue.length + overdueMatters.length, tone: overdue.length + overdueMatters.length ? "text-danger" : "text-navy-900", href: "/matters" },
+          { label: "Open actions", value: open.length, tone: "text-navy-900", href: "/agenda" },
         ].map((s) => (
-          <Link key={s.label} href="/agenda">
+          <Link key={s.label} href={s.href}>
             <Card className="p-4 hover:border-gold-500">
               <p className="text-xs uppercase tracking-wide text-muted">{s.label}</p>
               <p className={`mt-1 font-display text-3xl font-semibold ${s.tone}`}>{s.value}</p>
@@ -73,6 +95,46 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </div>
+
+      <Card>
+        <CardHeader
+          title="Your briefing"
+          description={
+            mailboxCount
+              ? `${newToday.length} new email${newToday.length === 1 ? "" : "s"} asking for you today, ${repliesOwed.length} repl${repliesOwed.length === 1 ? "y" : "ies"} owed in all, and ${waitingOn.filter((m) => daysWaiting(m.last_activity_at, now) >= 3).length} people you have waited on for 3 days or more.`
+              : "Connect your mailboxes and this briefing fills with what is waiting on you."
+          }
+          action={<Link href="/matters" className="text-xs text-navy-900 underline">All pending matters</Link>}
+        />
+        <CardBody className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Responses required</h3>
+            <MatterList
+              items={repliesOwed.slice(0, 8)}
+              businessName={(id) => office.businesses.find((b) => b.id === id)?.name ?? null}
+              personName={(id) => people.find((p) => p.membershipId === id)?.name ?? null}
+              people={[]}
+              onStatus={setMatterStatus}
+              back="/today"
+              compact
+              empty="No replies owed"
+            />
+          </div>
+          <div>
+            <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">People you are waiting for</h3>
+            <MatterList
+              items={waitingOn.slice(0, 8)}
+              businessName={(id) => office.businesses.find((b) => b.id === id)?.name ?? null}
+              personName={(id) => people.find((p) => p.membershipId === id)?.name ?? null}
+              people={[]}
+              onStatus={setMatterStatus}
+              back="/today"
+              compact
+              empty="Nobody owes you a reply"
+            />
+          </div>
+        </CardBody>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -103,9 +165,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                 </li>
               ))}
             </ul>
-            <p className="mt-5 border-t border-line pt-4 text-xs text-muted">
-              Coming next: connected mailboxes, the Pending Matters Register and the daily briefing (Phase 2), then calendar, booking and meeting notes (Phase 3).
-            </p>
           </CardBody>
         </Card>
       </div>

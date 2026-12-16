@@ -1,0 +1,159 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { MATTER_STATUSES, MATTER_STATUS_LABELS, type MatterStatus } from "@doage/core";
+import { MATTER_COLUMNS, MatterStatusBadge, type MatterRow } from "@/components/office/matter-list";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader, Notice } from "@/components/ui/card";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { requireOffice } from "@/lib/context";
+import { listPeople } from "@/lib/people";
+import { formatDateTime } from "@/lib/utils";
+import { addMatterNote, setMatterStatus, updateMatter } from "../actions";
+
+export const metadata = { title: "Matter" };
+
+type Event = { id: string; type: string; from_status: MatterStatus | null; to_status: MatterStatus | null; actor_id: string | null; note: string | null; created_at: string };
+type Message = { id: string; from_name: string | null; from_address: string | null; subject: string | null; sent_at: string | null; body_text: string | null };
+
+export default async function MatterPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const office = await requireOffice();
+  const { data: matter } = await office.supabase
+    .from("matters")
+    .select(`${MATTER_COLUMNS}, owner_membership_id, account_id`)
+    .eq("id", id)
+    .eq("org_id", office.org.id)
+    .maybeSingle<MatterRow & { owner_membership_id: string | null; account_id: string | null }>();
+  if (!matter) notFound();
+
+  const [{ data: events }, people, { data: message }] = await Promise.all([
+    office.supabase.from("matter_events").select("id, type, from_status, to_status, actor_id, note, created_at").eq("matter_id", id).order("created_at", { ascending: false }).limit(100).returns<Event[]>(),
+    listPeople(office),
+    matter.last_message_id
+      ? office.supabase.from("mail_messages").select("id, from_name, from_address, subject, sent_at, body_text").eq("id", matter.last_message_id).maybeSingle<Message>()
+      : Promise.resolve({ data: null as Message | null }),
+  ]);
+  const tz = office.profile.timezone;
+  const nameOfUser = (userId: string | null) => (userId ? people.find((p) => p.userId === userId)?.name ?? "Someone" : "The system");
+  const back = `/matters/${id}`;
+  const active = people.filter((p) => p.status === "active");
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href="/matters" className="text-xs text-navy-900 underline">All pending matters</Link>
+        <h1 className="mt-2 text-3xl font-semibold text-navy-900">{matter.title}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+          <MatterStatusBadge status={matter.status} />
+          {matter.counterpart_name || matter.counterpart_address ? <span>With {matter.counterpart_name ?? matter.counterpart_address}</span> : null}
+          <span>Last activity {formatDateTime(matter.last_activity_at, tz)}</span>
+        </div>
+      </div>
+      {query.error ? <Notice tone="error">{query.error}</Notice> : null}
+      {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          {matter.summary || matter.reason ? (
+            <Card>
+              <CardHeader title="What it is about" description={matter.detected_by === "rules" ? "Opened by rules from the latest email. Check the email itself before acting." : undefined} />
+              <CardBody className="space-y-2 text-sm">
+                {matter.reason ? <p className="text-muted">{matter.detected_by === "rules" ? `Flagged because it ${matter.reason.toLowerCase()}.` : matter.reason}</p> : null}
+                {matter.summary ? <p className="whitespace-pre-line">{matter.summary}</p> : null}
+              </CardBody>
+            </Card>
+          ) : null}
+
+          {message ? (
+            <Card>
+              <CardHeader
+                title={message.subject ?? "(no subject)"}
+                description={`From ${message.from_name ? `${message.from_name} <${message.from_address}>` : message.from_address ?? "unknown"}${message.sent_at ? `, ${formatDateTime(message.sent_at, tz)}` : ""}`}
+                action={<Link href={`/mail/${message.id}`} className="text-xs text-navy-900 underline">Open email</Link>}
+              />
+              <CardBody>
+                <pre className="max-h-96 overflow-auto whitespace-pre-wrap font-sans text-sm text-ink">{(message.body_text ?? "").slice(0, 6000)}</pre>
+              </CardBody>
+            </Card>
+          ) : null}
+
+          <Card>
+            <CardHeader title="History and notes" />
+            <CardBody>
+              <form action={addMatterNote} className="mb-4 flex gap-2">
+                <input type="hidden" name="id" value={id} />
+                <label htmlFor="note" className="sr-only">Note</label>
+                <Input id="note" name="note" placeholder="Add a note, such as what you agreed on a call" maxLength={4000} required />
+                <Button type="submit" variant="outline">Add</Button>
+              </form>
+              <ul className="space-y-3 text-sm">
+                {(events ?? []).map((e) => (
+                  <li key={e.id} className="border-l-2 border-line pl-3">
+                    <p className="text-xs text-muted">{formatDateTime(e.created_at, tz)} · {nameOfUser(e.actor_id)}</p>
+                    <p>
+                      {e.type === "opened" ? `Opened as ${MATTER_STATUS_LABELS[e.to_status ?? "new"]}${e.note ? `: ${e.note.toLowerCase()}` : ""}` : null}
+                      {e.type === "status" ? `${MATTER_STATUS_LABELS[e.from_status ?? "new"]} → ${MATTER_STATUS_LABELS[e.to_status ?? "new"]}` : null}
+                      {e.type === "activity" || e.type === "note" ? e.note : null}
+                      {e.type === "edited" ? "Edited the details" : null}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </CardBody>
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Status" />
+            <CardBody>
+              <form action={setMatterStatus} className="space-y-3">
+                <input type="hidden" name="id" value={id} />
+                <input type="hidden" name="back" value={back} />
+                <Field label="Status" htmlFor="status">
+                  <Select id="status" name="status" defaultValue={matter.status}>
+                    {MATTER_STATUSES.map((s) => <option key={s} value={s}>{MATTER_STATUS_LABELS[s]}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Delegate to" htmlFor="delegate" hint="Needed only when the status is Delegated.">
+                  <Select id="delegate" name="delegate" defaultValue={matter.delegated_to_membership_id ?? ""}>
+                    <option value="">Nobody</option>
+                    {active.map((p) => <option key={p.membershipId} value={p.membershipId}>{p.name}</option>)}
+                  </Select>
+                </Field>
+                <Button type="submit">Update status</Button>
+              </form>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Details" />
+            <CardBody>
+              <form action={updateMatter} className="space-y-3">
+                <input type="hidden" name="id" value={id} />
+                <Field label="Title" htmlFor="title"><Input id="title" name="title" defaultValue={matter.title} required maxLength={300} /></Field>
+                <Field label="Due date" htmlFor="due_date" hint="Matters past this date become Overdue each morning.">
+                  <Input id="due_date" name="due_date" type="date" defaultValue={matter.due_date ?? ""} />
+                </Field>
+                <Field label="Business" htmlFor="business_id">
+                  <Select id="business_id" name="business_id" defaultValue={matter.business_id ?? ""}>
+                    <option value="">None</option>
+                    {office.businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Owner" htmlFor="owner_membership_id">
+                  <Select id="owner_membership_id" name="owner_membership_id" defaultValue={matter.owner_membership_id ?? ""}>
+                    <option value="">Nobody</option>
+                    {active.map((p) => <option key={p.membershipId} value={p.membershipId}>{p.name}</option>)}
+                  </Select>
+                </Field>
+                <Button type="submit" variant="outline">Save details</Button>
+              </form>
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

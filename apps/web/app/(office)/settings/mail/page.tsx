@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { isMfaFresh, requireOffice } from "@/lib/context";
 import { formatDateTime } from "@/lib/utils";
-import { addMailAccount, changeMailPassword, removeMailAccount, setMailAccountStatus } from "./actions";
+import { addMailAccount, changeMailPassword, removeMailAccount, setMailAccountBusiness, setMailAccountStatus } from "./actions";
 
 export const metadata = { title: "Mail accounts" };
 
@@ -21,6 +21,7 @@ type Account = {
   last_synced_at: string | null;
   last_error: string | null;
   owner_membership_id: string;
+  business_id: string | null;
 };
 
 const STATUS = { active: <Badge tone="good">Syncing</Badge>, paused: <Badge>Paused</Badge>, error: <Badge tone="bad">Needs attention</Badge> };
@@ -30,7 +31,7 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
   const office = await requireOffice();
   const { data } = await office.supabase
     .from("mail_accounts")
-    .select("id, label, email_address, username, imap_host, imap_port, smtp_host, smtp_port, status, last_synced_at, last_error, owner_membership_id")
+    .select("id, label, email_address, username, imap_host, imap_port, smtp_host, smtp_port, status, last_synced_at, last_error, owner_membership_id, business_id")
     .order("created_at")
     .returns<Account[]>();
   const accounts = data ?? [];
@@ -80,6 +81,16 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
                         <Button type="submit" variant="outline">Update password</Button>
                       </form>
                     ) : null}
+                    <form action={setMailAccountBusiness} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={a.id} />
+                      <Field label="Business" htmlFor={`biz-${a.id}`}>
+                        <Select id={`biz-${a.id}`} name="business_id" defaultValue={a.business_id ?? ""}>
+                          <option value="">None</option>
+                          {office.businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                        </Select>
+                      </Field>
+                      <Button type="submit" variant="outline">Save</Button>
+                    </form>
                     <form action={setMailAccountStatus}>
                       <input type="hidden" name="id" value={a.id} />
                       <input type="hidden" name="status" value={a.status === "paused" ? "active" : "paused"} />

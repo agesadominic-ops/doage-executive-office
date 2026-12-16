@@ -32,6 +32,7 @@ export type StoredMessage = {
   body_text: string | null;
   has_attachments: boolean;
   is_read: boolean;
+  is_answered: boolean;
 };
 
 export type MailStore = {
@@ -44,7 +45,7 @@ export type MailStore = {
 export type MailboxReader = {
   open: () => Promise<{ uidValidity: number }>;
   searchUids: (query: { sinceUid?: number; sinceDate?: Date }) => Promise<number[]>;
-  fetchRaw: (uids: number[]) => AsyncIterable<{ uid: number; seen: boolean; source: Buffer | undefined }>;
+  fetchRaw: (uids: number[]) => AsyncIterable<{ uid: number; seen: boolean; answered?: boolean; source: Buffer | undefined }>;
   close: () => Promise<void>;
 };
 
@@ -63,7 +64,7 @@ function clean(text: string | undefined | null) {
 }
 
 /** Turns a raw RFC 822 message into the row we store. */
-export async function toStoredMessage(uid: number, seen: boolean, source: Buffer): Promise<StoredMessage> {
+export async function toStoredMessage(uid: number, seen: boolean, source: Buffer, answered = false): Promise<StoredMessage> {
   const parsed = await simpleParser(source, { skipImageLinks: true, skipTextToHtml: true });
   const from = parsed.from?.value[0];
   const body = clean(parsed.text) ?? clean(typeof parsed.html === "string" ? parsed.html.replace(/<[^>]+>/g, " ") : null);
@@ -81,6 +82,7 @@ export async function toStoredMessage(uid: number, seen: boolean, source: Buffer
     body_text: body ? body.slice(0, 50_000) : null,
     has_attachments: parsed.attachments.some((a) => a.contentDisposition === "attachment"),
     is_read: seen,
+    is_answered: answered,
   };
 }
 
@@ -109,7 +111,7 @@ export function imapReader(c: MailCredentials): MailboxReader {
     },
     async *fetchRaw(uids) {
       for await (const m of client.fetch(uids, { uid: true, flags: true, source: { maxLength: MAX_SOURCE_BYTES } }, { uid: true })) {
-        yield { uid: m.uid, seen: m.flags?.has("\\Seen") ?? false, source: m.source };
+        yield { uid: m.uid, seen: m.flags?.has("\\Seen") ?? false, answered: m.flags?.has("\\Answered") ?? false, source: m.source };
       }
     },
     async close() {
@@ -146,7 +148,7 @@ export function makeSyncMailAccount(deps: { store: MailStore; reader?: (c: MailC
         const batch = uids.slice(i, i + BATCH);
         const rows: StoredMessage[] = [];
         for await (const m of reader.fetchRaw(batch)) {
-          if (m.source) rows.push(await toStoredMessage(m.uid, m.seen, m.source));
+          if (m.source) rows.push(await toStoredMessage(m.uid, m.seen, m.source, m.answered ?? false));
         }
         await deps.store.record(account_id, uidValidity, Math.max(floor, ...batch), rows);
       }
