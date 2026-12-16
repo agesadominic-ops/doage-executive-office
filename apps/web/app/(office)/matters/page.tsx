@@ -11,12 +11,13 @@ import { addMatter, setMatterStatus } from "./actions";
 
 export const metadata = { title: "Pending matters" };
 
-type View = "mine" | "waiting" | "progress" | "open" | "done";
+type View = "mine" | "waiting" | "progress" | "open" | "filtered" | "done";
 const VIEWS: Record<View, { label: string; statuses: MatterStatus[] }> = {
   mine: { label: "Needs me", statuses: ["overdue", "awaiting_my_response", "new"] },
   waiting: { label: "Waiting on others", statuses: ["awaiting_external_response", "delegated"] },
   progress: { label: "In progress", statuses: ["in_progress"] },
   open: { label: "All open", statuses: ["overdue", "awaiting_my_response", "new", "in_progress", "delegated", "awaiting_external_response"] },
+  filtered: { label: "Filtered out", statuses: ["overdue", "awaiting_my_response", "new", "in_progress", "delegated", "awaiting_external_response"] },
   done: { label: "Resolved and closed", statuses: ["resolved", "closed"] },
 };
 
@@ -33,12 +34,14 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
     .order("last_activity_at", { ascending: view === "waiting" })
     .limit(300);
   if (office.selectedBusiness) q = q.eq("business_id", office.selectedBusiness.id);
-  let counts = office.supabase.from("matters").select("status").eq("org_id", office.org.id).not("status", "in", "(resolved,closed)");
+  // Claude's "no reply needed" matters stay open but move out of the way, into Filtered out.
+  q = view === "filtered" ? q.eq("triage", "noise") : view === "done" ? q : q.or("triage.is.null,triage.neq.noise");
+  let counts = office.supabase.from("matters").select("status, triage").eq("org_id", office.org.id).not("status", "in", "(resolved,closed)");
   if (office.selectedBusiness) counts = counts.eq("business_id", office.selectedBusiness.id);
-  const [{ data }, { data: open }, people] = await Promise.all([q.returns<MatterRow[]>(), counts.returns<Array<{ status: MatterStatus }>>(), listPeople(office)]);
+  const [{ data }, { data: open }, people] = await Promise.all([q.returns<MatterRow[]>(), counts.returns<Array<{ status: MatterStatus; triage: string | null }>>(), listPeople(office)]);
 
   const items = (data ?? []).sort((a, b) => (view === "mine" || view === "open" ? matterUrgency(a.status) - matterUrgency(b.status) : 0));
-  const count = (k: View) => (open ?? []).filter((m) => VIEWS[k].statuses.includes(m.status)).length;
+  const count = (k: View) => (open ?? []).filter((m) => VIEWS[k].statuses.includes(m.status) && (k === "filtered") === (m.triage === "noise")).length;
   const businessName = (id: string | null) => office.businesses.find((b) => b.id === id)?.name ?? null;
   const personName = (id: string | null) => people.find((p) => p.membershipId === id)?.name ?? null;
   const active = people.filter((p) => p.status === "active");

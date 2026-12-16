@@ -8,11 +8,18 @@ import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { formatDateTime } from "@/lib/utils";
-import { addMatterNote, setMatterStatus, updateMatter } from "../actions";
+import { addMatterNote, setMatterStatus, setMatterTriage, updateMatter } from "../actions";
 
 export const metadata = { title: "Matter" };
 
 type Event = { id: string; type: string; from_status: MatterStatus | null; to_status: MatterStatus | null; actor_id: string | null; note: string | null; created_at: string };
+type Insight = { developments?: string[]; open_questions?: string[]; commitments?: string[]; next_steps?: string[] };
+const INSIGHT_LABELS: Array<[keyof Insight, string]> = [
+  ["open_questions", "Questions for you"],
+  ["commitments", "Commitments"],
+  ["developments", "Key developments"],
+  ["next_steps", "Recommended next steps"],
+];
 type Message = { id: string; from_name: string | null; from_address: string | null; subject: string | null; sent_at: string | null; body_text: string | null };
 
 export default async function MatterPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -21,10 +28,10 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
   const office = await requireOffice();
   const { data: matter } = await office.supabase
     .from("matters")
-    .select(`${MATTER_COLUMNS}, owner_membership_id, account_id`)
+    .select(`${MATTER_COLUMNS}, owner_membership_id, account_id, insight, suggested_reply, reviewed_at`)
     .eq("id", id)
     .eq("org_id", office.org.id)
-    .maybeSingle<MatterRow & { owner_membership_id: string | null; account_id: string | null }>();
+    .maybeSingle<MatterRow & { owner_membership_id: string | null; account_id: string | null; insight: Insight | null; suggested_reply: string | null; reviewed_at: string | null }>();
   if (!matter) notFound();
 
   const [{ data: events }, people, { data: message }] = await Promise.all([
@@ -57,10 +64,32 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
         <div className="space-y-6 lg:col-span-2">
           {matter.summary || matter.reason ? (
             <Card>
-              <CardHeader title="What it is about" description={matter.detected_by === "rules" ? "Opened by rules from the latest email. Check the email itself before acting." : undefined} />
-              <CardBody className="space-y-2 text-sm">
+              <CardHeader
+                title="What it is about"
+                description={
+                  matter.reviewed_at
+                    ? `Reviewed by Claude ${formatDateTime(matter.reviewed_at, tz)}. Based only on the emails shown here; check them before acting.`
+                    : matter.detected_by === "rules" ? "Opened by rules from the latest email. Claude has not reviewed it yet." : undefined
+                }
+              />
+              <CardBody className="space-y-3 text-sm">
                 {matter.reason ? <p className="text-muted">{matter.detected_by === "rules" ? `Flagged because it ${matter.reason.toLowerCase()}.` : matter.reason}</p> : null}
                 {matter.summary ? <p className="whitespace-pre-line">{matter.summary}</p> : null}
+                {INSIGHT_LABELS.filter(([k]) => (matter.insight?.[k]?.length ?? 0) > 0).map(([k, label]) => (
+                  <div key={k}>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">{matter.insight?.[k]?.map((item, i) => <li key={i}>{item}</li>)}</ul>
+                  </div>
+                ))}
+              </CardBody>
+            </Card>
+          ) : null}
+
+          {matter.suggested_reply ? (
+            <Card>
+              <CardHeader title="Suggested reply" description="A draft from Claude. Nothing is sent from here: copy it into your mail app, edit it and send it yourself." />
+              <CardBody>
+                <Textarea readOnly defaultValue={matter.suggested_reply} className="min-h-40" aria-label="Suggested reply" />
               </CardBody>
             </Card>
           ) : null}
@@ -123,6 +152,21 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
                   </Select>
                 </Field>
                 <Button type="submit">Update status</Button>
+              </form>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Does it need you?" description="Your choice here is kept; Claude will not change it." />
+            <CardBody>
+              <form action={setMatterTriage} className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="id" value={id} />
+                <Select name="triage" defaultValue={matter.triage ?? "needs_reply"} aria-label="Does it need you?">
+                  <option value="needs_reply">Needs my reply</option>
+                  <option value="fyi">For information</option>
+                  <option value="noise">No reply needed (filter out)</option>
+                </Select>
+                <Button type="submit" variant="outline">Save</Button>
               </form>
             </CardBody>
           </Card>

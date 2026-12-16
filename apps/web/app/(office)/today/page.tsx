@@ -35,6 +35,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     .select(MATTER_COLUMNS)
     .eq("org_id", office.org.id)
     .not("status", "in", "(resolved,closed)")
+    .or("triage.is.null,triage.neq.noise")
     .order("last_activity_at", { ascending: false })
     .limit(300);
   if (office.selectedBusiness) mq = mq.eq("business_id", office.selectedBusiness.id);

@@ -140,3 +140,37 @@ describe("pending matters", () => {
     expect(hidden.rowCount).toBe(0);
   });
 });
+
+describe("Claude's review", () => {
+  it("records an insight, hides noise without closing it, and respects a person's triage", async () => {
+    await deliver([{ subject: "Grow your revenue 10x", from_address: "sales@coldpitch.example", body_text: "Can we book a call?" }]);
+    const cold = await matter("grow your revenue 10x");
+    expect(cold.status).toBe("awaiting_my_response");
+    await pool.query("select app.record_matter_insight($1, $2)", [cold.id, JSON.stringify({ triage: "noise", summary: "Cold sales pitch." })]);
+    const after = await matter("grow your revenue 10x");
+    expect(after.triage).toBe("noise");
+    expect(after.status).toBe("awaiting_my_response");
+    expect(after.detected_by).toBe("ai");
+    expect(after.reviewed_at).not.toBeNull();
+
+    await asUser(pool, owner, (c) => c.query("update public.matters set triage = 'needs_reply' where id = $1", [cold.id]));
+    await pool.query("select app.record_matter_insight($1, $2)", [cold.id, JSON.stringify({ triage: "noise", due_date: "2027-01-05", open_questions: ["When?"] })]);
+    const kept = await matter("grow your revenue 10x");
+    expect(kept.triage).toBe("needs_reply");
+    expect(kept.triage_overridden).toBe(true);
+    expect(kept.due_date).toBeTruthy();
+    expect(kept.insight).toEqual({ open_questions: ["When?"] });
+    await expect(probe(pool, owner, (c) => c.query("select app.record_matter_insight($1, '{}')", [cold.id]))).rejects.toThrow(/permission denied/);
+  });
+
+  it("opens a matter for mail the rules missed", async () => {
+    const [uid] = await deliver([{ subject: "Board seat", from_address: "investor@fund.example", body_text: "We would like you on the board." }]);
+    expect(await matter("board seat")).toBeUndefined();
+    const msg = await pool.query("select id from public.mail_messages where account_id = $1 and uid = $2", [account, uid]);
+    const id = (await pool.query("select app.open_matter_from_message($1, $2) as id", [msg.rows[0].id, JSON.stringify({ triage: "needs_reply", summary: "Board invitation." })])).rows[0].id;
+    const m = await matter("board seat");
+    expect(m.id).toBe(id);
+    expect(m.triage).toBe("needs_reply");
+    expect(m.summary).toBe("Board invitation.");
+  });
+});

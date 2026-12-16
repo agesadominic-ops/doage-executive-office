@@ -107,3 +107,14 @@ export async function addMatterNote(form: FormData) {
   refresh(id);
   done(`/matters/${id}`, "Note added.");
 }
+
+export async function setMatterTriage(form: FormData) {
+  const office = await requireOffice();
+  const id = str(form, "id");
+  const parsed = z.object({ id: uuid, triage: z.enum(["needs_reply", "fyi", "noise"]) }).safeParse({ id, triage: str(form, "triage") });
+  if (!parsed.success) fail("/matters", "That choice is not allowed.");
+  const { error, count } = await office.supabase.from("matters").update({ triage: parsed.data.triage }, { count: "exact" }).eq("id", id).eq("org_id", office.org.id);
+  if (error || count === 0) fail(`/matters/${id}`, error ? explain(error) : "You do not have permission to change that matter.");
+  refresh(id);
+  done(`/matters/${id}`, "Saved. Claude will keep your choice.");
+}

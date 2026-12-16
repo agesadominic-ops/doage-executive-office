@@ -17,10 +17,11 @@ export type MatterRow = {
   last_activity_at: string;
   last_message_id: string | null;
   delegated_to_membership_id: string | null;
+  triage: "needs_reply" | "fyi" | "noise" | null;
 };
 
 export const MATTER_COLUMNS =
-  "id, title, status, business_id, counterpart_name, counterpart_address, summary, reason, detected_by, due_date, last_activity_at, last_message_id, delegated_to_membership_id";
+  "id, title, status, business_id, counterpart_name, counterpart_address, summary, reason, detected_by, due_date, last_activity_at, last_message_id, delegated_to_membership_id, triage";
 
 const tone: Record<MatterStatus, "neutral" | "good" | "warn" | "bad" | "gold"> = {
   new: "gold",
@@ -70,6 +71,8 @@ export function MatterList({ items, businessName, personName, people, onStatus, 
               {!compact && m.summary ? <p className="mt-1 line-clamp-2 text-xs text-ink/80">{m.summary}</p> : null}
               <div className="mt-1 flex flex-wrap items-center gap-1">
                 <MatterStatusBadge status={m.status} />
+                {m.triage === "fyi" ? <Badge>For information</Badge> : null}
+                {m.triage === "noise" ? <Badge>No reply needed</Badge> : null}
                 {m.reason ? <span className="text-xs text-muted">{m.detected_by === "rules" ? `Flagged by rules: ${m.reason.toLowerCase()}` : m.reason}</span> : null}
               </div>
             </div>
