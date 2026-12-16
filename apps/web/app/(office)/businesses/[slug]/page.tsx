@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { todayIn } from "@doage/core";
+import { COMMITMENT_COLUMNS, CommitmentList, type CommitmentRow } from "@/components/office/commitment-list";
+import { MATTER_COLUMNS, MatterList, type MatterRow } from "@/components/office/matter-list";
 import { RecordForm } from "@/components/portfolio/record-form";
 import { RecordTable } from "@/components/portfolio/record-table";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
@@ -8,6 +11,9 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { requireOffice } from "@/lib/context";
 import { ENTITIES, ENTITY_KEYS, isEntityKey, labelFor, type EntitySpec } from "@/lib/portfolio";
 import { cn, formatDate, formatMoney } from "@/lib/utils";
+import { listPeople } from "@/lib/people";
+import { setMatterStatus } from "../../matters/actions";
+import { setCommitmentStatus } from "../../office/actions";
 import { addKpiValue, addRecord, changeState, deleteRecord } from "./actions";
 
 type Params = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -139,14 +145,24 @@ async function EntitySection({ spec, businessId, slug, canEdit }: { spec: Entity
 async function Overview({ businessId, focusAreas, slug }: { businessId: string; focusAreas: string[]; slug: string }) {
   const office = await requireOffice();
   const db = office.supabase;
-  const [deals, projects, risks, partnerships, contacts, actions] = await Promise.all([
+  const [deals, projects, risks, partnerships, contacts, actions, finance, matterRows, commitmentRows, people] = await Promise.all([
     db.from("deals").select("stage, value_amount, currency").eq("business_id", businessId),
     db.from("projects").select("name, status, due_date").eq("business_id", businessId).in("status", ["planned", "active", "at_risk", "on_hold"]).order("due_date", { nullsFirst: false }).limit(5),
     db.from("risks").select("title, likelihood, impact, status").eq("business_id", businessId).neq("status", "closed"),
     db.from("partnerships").select("id", { count: "exact", head: true }).eq("business_id", businessId).in("stage", ["negotiating", "pilot", "active"]),
     db.from("contacts").select("id", { count: "exact", head: true }).eq("business_id", businessId),
     db.from("action_items").select("title, due_date, status, owner_label").eq("business_id", businessId).in("status", ["open", "in_progress", "blocked"]).order("due_date", { nullsFirst: false }).limit(5),
+    db.from("financials").select("period, currency, revenue, expenses, cash_balance").eq("business_id", businessId).order("period", { ascending: false }).limit(24)
+      .returns<Array<{ period: string; currency: string; revenue: number | null; expenses: number | null; cash_balance: number | null }>>(),
+    db.from("matters").select(MATTER_COLUMNS).eq("business_id", businessId).in("status", ["new", "awaiting_my_response", "overdue"])
+      .or("triage.is.null,triage.neq.noise").order("last_activity_at", { ascending: false }).limit(6).returns<MatterRow[]>(),
+    db.from("commitments").select(COMMITMENT_COLUMNS).eq("business_id", businessId).eq("status", "open").order("due_date", { nullsFirst: false }).limit(6).returns<CommitmentRow[]>(),
+    listPeople(office),
   ]);
+  const months = finance.data ?? [];
+  const latestPeriod = months[0]?.period;
+  const latest = months.filter((m) => m.period === latestPeriod);
+  const previous = (currency: string) => months.find((m) => m.currency === currency && m.period < (latestPeriod ?? ""));
 
   const openDeals = (deals.data ?? []).filter((d) => d.stage !== "won" && d.stage !== "lost");
   const pipeline = new Map<string, number>();
@@ -172,6 +188,69 @@ async function Overview({ businessId, focusAreas, slug }: { businessId: string; 
           </Link>
         ))}
       </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Replies owed" description="Mail for this business that needs you" action={<Link href="/matters" className="text-xs text-navy-900 underline">All matters</Link>} />
+          <CardBody>
+            <MatterList
+              items={matterRows.data ?? []}
+              businessName={() => null}
+              personName={(id) => people.find((p) => p.membershipId === id)?.name ?? null}
+              people={[]}
+              onStatus={setMatterStatus}
+              back="/matters"
+              compact
+              empty="Nothing waiting on you here"
+            />
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Open commitments" description="Promises made by and to this business" action={<Link href="/office" className="text-xs text-navy-900 underline">My office</Link>} />
+          <CardBody className="py-1">
+            <CommitmentList
+              items={commitmentRows.data ?? []}
+              today={todayIn(office.profile.timezone)}
+              back="/office"
+              onStatus={setCommitmentStatus}
+              businessName={() => null}
+              empty="No open commitments"
+            />
+          </CardBody>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader
+          title="Financials"
+          description={latestPeriod ? `Latest month: ${formatDate(latestPeriod).replace(/^\d+ /, "")}` : "Record monthly revenue, expenses and cash to see the trend here."}
+          action={<Link href={`/businesses/${slug}?tab=financials`} className="text-xs text-navy-900 underline">All months</Link>}
+        />
+        <CardBody>
+          {latest.length === 0 ? <EmptyState title="No figures yet" /> : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {latest.map((m) => {
+                const net = Number(m.revenue ?? 0) - Number(m.expenses ?? 0);
+                const prev = previous(m.currency);
+                const prevRevenue = prev?.revenue != null ? Number(prev.revenue) : null;
+                const change = prevRevenue && m.revenue != null ? Math.round(((Number(m.revenue) - prevRevenue) / prevRevenue) * 100) : null;
+                return [
+                  { label: `Revenue (${m.currency})`, value: m.revenue == null ? "Not recorded" : formatMoney(Number(m.revenue), m.currency), note: change === null ? null : `${change >= 0 ? "+" : ""}${change}% on the month before` },
+                  { label: "Expenses", value: m.expenses == null ? "Not recorded" : formatMoney(Number(m.expenses), m.currency), note: null },
+                  { label: "Net", value: formatMoney(net, m.currency), note: net < 0 ? "Loss for the month" : null, bad: net < 0 },
+                  { label: "Cash at month end", value: m.cash_balance == null ? "Not recorded" : formatMoney(Number(m.cash_balance), m.currency), note: null, bad: m.cash_balance != null && Number(m.cash_balance) < 0 },
+                ].map((s) => (
+                  <div key={`${m.currency}-${s.label}`}>
+                    <p className="text-xs uppercase tracking-wide text-muted">{s.label}</p>
+                    <p className={`mt-1 font-display text-2xl font-semibold ${"bad" in s && s.bad ? "text-danger" : "text-navy-900"}`}>{s.value}</p>
+                    {s.note ? <p className="text-xs text-muted">{s.note}</p> : null}
+                  </div>
+                ));
+              })}
+            </div>
+          )}
+        </CardBody>
+      </Card>
 
       {focusAreas.length > 0 ? (
         <Card>

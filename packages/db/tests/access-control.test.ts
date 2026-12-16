@@ -125,6 +125,25 @@ describe("per-business separation", () => {
     expect(upd.rowCount).toBe(0);
   });
 
+  it("keeps monthly financials to the business, one row per month and currency", async () => {
+    await asUser(pool, member, (c) => c.query(
+      "insert into public.financials (org_id, business_id, period, revenue, expenses, cash_balance) values ($1, $2, '2026-11-17', 1000, 400, -50)", [orgA, bizX]));
+    const row = await pool.query("select period::text from public.financials where business_id = $1", [bizX]);
+    expect(row.rows).toEqual([{ period: "2026-11-01" }]);
+    await expect(probe(pool, member, (c) => c.query(
+      "insert into public.financials (org_id, business_id, period, revenue) values ($1, $2, '2026-11-02', 5)", [orgA, bizX]))).rejects.toThrow(/duplicate key/);
+    const seenByViewer = await probe(pool, viewer, (c) => c.query("select count(*)::int n from public.financials"));
+    expect(seenByViewer.rows[0].n).toBe(1);
+    const viewerUpd = await probe(pool, viewer, (c) => c.query("update public.financials set revenue = 1 returning id"));
+    expect(viewerUpd.rowCount).toBe(0);
+    for (const s of [ownerB, outsider]) {
+      const n = await probe(pool, s, (c) => c.query("select count(*)::int n from public.financials"));
+      expect(n.rows[0].n).toBe(0);
+    }
+    await expect(probe(pool, member, (c) => c.query(
+      "insert into public.financials (org_id, business_id, period) values ($1, $2, '2026-11-01')", [orgA, bizY]))).rejects.toThrow(/row-level security/);
+  });
+
   it("an assistant sees only what a grant gives", async () => {
     const biz = await probe(pool, assistant, (c) => c.query("select id from public.businesses"));
     expect(ids(biz)).toEqual([bizY]);

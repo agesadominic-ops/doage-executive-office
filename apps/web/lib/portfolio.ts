@@ -113,6 +113,23 @@ export const ENTITIES = {
     columns: ["name", "unit", "target_value", "direction"],
     orderBy: "name",
   },
+  financials: {
+    key: "financials",
+    table: "financials",
+    label: "Monthly figures",
+    plural: "Financials",
+    title: "period",
+    fields: [
+      { name: "period", label: "Month", type: "date", required: true, hint: "Any day in the month; it is stored as that month." },
+      { name: "currency", label: "Currency", type: "currency" },
+      { name: "revenue", label: "Revenue", type: "money" },
+      { name: "expenses", label: "Expenses", type: "money" },
+      { name: "cash_balance", label: "Cash at month end", type: "number" },
+      { name: "notes", label: "Notes", type: "textarea" },
+    ],
+    columns: ["period", "revenue", "expenses", "cash_balance", "currency"],
+    orderBy: "period",
+  },
   risks: {
     key: "risks",
     table: "risks",
