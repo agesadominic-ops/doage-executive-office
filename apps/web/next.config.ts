@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@doage/core"],
   serverExternalPackages: ["imapflow", "nodemailer"],
   poweredByHeader: false,
+  // Knowledge Centre uploads go through a server action; 4 MB files plus form overhead.
+  experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
