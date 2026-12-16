@@ -48,7 +48,7 @@ export function CommitmentList({
                 {c.counterpart ? <span>{c.direction === "mine" ? `To ${c.counterpart}` : `From ${c.counterpart}`}</span> : null}
                 {c.due_date ? <span className={overdue ? "font-medium text-danger" : ""}>Due {formatDate(c.due_date)}</span> : null}
                 {overdue ? <Badge tone="bad">Overdue</Badge> : null}
-                {c.detected_by === "ai" ? <Badge tone="gold">Found by Claude</Badge> : null}
+                {c.detected_by === "ai" ? <Badge tone="gold">Found by your assistant</Badge> : null}
                 {biz ? <span>{biz}</span> : null}
                 {showMatterLink && c.matter_id ? <Link href={`/matters/${c.matter_id}`} className="underline">Open matter</Link> : null}
               </p>

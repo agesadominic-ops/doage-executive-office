@@ -116,5 +116,5 @@ export async function setMatterTriage(form: FormData) {
   const { error, count } = await office.supabase.from("matters").update({ triage: parsed.data.triage }, { count: "exact" }).eq("id", id).eq("org_id", office.org.id);
   if (error || count === 0) fail(`/matters/${id}`, error ? explain(error) : "You do not have permission to change that matter.");
   refresh(id);
-  done(`/matters/${id}`, "Saved. Claude will keep your choice.");
+  done(`/matters/${id}`, "Saved. Your choice will be kept.");
 }

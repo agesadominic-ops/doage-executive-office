@@ -175,7 +175,7 @@ export default async function OfficePage({ searchParams }: { searchParams: Promi
       </Card>
 
       <Card>
-        <CardHeader title="Commitments" description="Promises you made and promises made to you. Claude adds the ones it finds in your mail." />
+        <CardHeader title="Commitments" description="Promises you made and promises made to you. Your Executive Assistant adds the ones it finds in your mail." />
         <CardBody className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
             <section>
