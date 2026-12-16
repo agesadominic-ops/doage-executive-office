@@ -31,5 +31,14 @@
   html { color-scheme: light; }
   body { @apply bg-ivory-50 text-ink antialiased; }
   h1, h2, h3 { @apply font-display tracking-tight; }
+  h1, h2, h3, .font-display { font-variant-numeric: lining-nums; }
   :focus-visible { outline: 2px solid var(--color-gold-500); outline-offset: 2px; }
+}
+
+/* Phones: 16px controls stop iOS zooming in on focus; no grey flash on tap. */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+@layer base {
+  a, button, summary, select { -webkit-tap-highlight-color: transparent; }
 }

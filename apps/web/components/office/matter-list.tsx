@@ -56,9 +56,9 @@ export function MatterList({ items, businessName, personName, people, onStatus, 
         const waited = daysWaiting(m.last_activity_at, now);
         const who = m.counterpart_name || m.counterpart_address;
         return (
-          <li key={m.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+          <li key={m.id} className="relative flex flex-wrap items-start justify-between gap-3 py-3.5 sm:py-3">
             <div className="min-w-0 flex-1">
-              <Link href={`/matters/${m.id}`} className="text-sm font-medium text-ink hover:underline">{m.title}</Link>
+              <Link href={`/matters/${m.id}`} className="text-[15px] font-medium text-ink after:absolute after:inset-0 hover:underline sm:text-sm sm:after:hidden">{m.title}</Link>
               <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                 {who ? <span>{who}</span> : null}
                 <span>{businessName(m.business_id) ?? "No business"}</span>
@@ -76,23 +76,23 @@ export function MatterList({ items, businessName, personName, people, onStatus, 
                 {m.reason ? <span className="text-xs text-muted">{m.detected_by === "rules" ? `Flagged by rules: ${m.reason.toLowerCase()}` : m.reason}</span> : null}
               </div>
             </div>
-            <form action={onStatus} className="flex flex-wrap items-center gap-1">
+            <form action={onStatus} className="hidden flex-wrap items-center gap-1 sm:flex">
               <input type="hidden" name="id" value={m.id} />
               <input type="hidden" name="back" value={back} />
               <label className="sr-only" htmlFor={`ms-${m.id}`}>Status</label>
-              <select id={`ms-${m.id}`} name="status" defaultValue={m.status} className="h-8 rounded-md border border-line bg-white px-2 text-xs">
+              <select id={`ms-${m.id}`} name="status" defaultValue={m.status} className="h-10 sm:h-8 rounded-md border border-line bg-white px-2 text-xs">
                 {MATTER_STATUSES.map((s) => <option key={s} value={s}>{MATTER_STATUS_LABELS[s]}</option>)}
               </select>
               {people.length > 1 ? (
                 <>
                   <label className="sr-only" htmlFor={`md-${m.id}`}>Delegate to</label>
-                  <select id={`md-${m.id}`} name="delegate" defaultValue={m.delegated_to_membership_id ?? ""} className="h-8 max-w-32 rounded-md border border-line bg-white px-2 text-xs">
+                  <select id={`md-${m.id}`} name="delegate" defaultValue={m.delegated_to_membership_id ?? ""} className="h-10 sm:h-8 max-w-40 sm:max-w-32 rounded-md border border-line bg-white px-2 text-xs">
                     <option value="">Delegate to…</option>
                     {people.map((p) => <option key={p.membershipId} value={p.membershipId}>{p.name}</option>)}
                   </select>
                 </>
               ) : null}
-              <button type="submit" className="h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
+              <button type="submit" className="h-10 sm:h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
             </form>
           </li>
         );

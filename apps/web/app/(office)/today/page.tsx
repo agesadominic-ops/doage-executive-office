@@ -101,13 +101,13 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">
           {new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz }).format(new Date())}
         </p>
-        <h1 className="text-4xl font-semibold text-navy-900">{greeting(tz)}, {office.profile.fullName.split(" ")[0]}</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">{greeting(tz)}, {office.profile.fullName.split(" ")[0]}</h1>
         <p className="mt-1 text-sm text-muted">{office.selectedBusiness ? `Showing ${office.selectedBusiness.name}.` : `Across ${office.businesses.length} businesses.`}</p>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
 
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {[
           { label: "Replies owed", value: repliesOwed.length, tone: repliesOwed.length ? "text-warning" : "text-navy-900", href: "/matters" },
           { label: "Waiting on others", value: waitingOn.length, tone: "text-navy-900", href: "/matters?view=waiting" },
@@ -115,9 +115,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           { label: "Open actions", value: open.length, tone: "text-navy-900", href: "/agenda" },
         ].map((s) => (
           <Link key={s.label} href={s.href}>
-            <Card className="p-4 hover:border-gold-500">
+            <Card className="h-full p-4 transition-colors hover:border-gold-500 active:bg-ivory-50">
               <p className="text-xs uppercase tracking-wide text-muted">{s.label}</p>
-              <p className={`mt-1 font-display text-3xl font-semibold ${s.tone}`}>{s.value}</p>
+              <p className={`mt-1 font-display text-4xl font-semibold leading-none sm:text-3xl ${s.tone}`}>{s.value}</p>
             </Card>
           </Link>
         ))}
@@ -143,7 +143,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                       <input type="hidden" name="id" value={p.id} />
                       <input type="hidden" name="done" value="true" />
                       <input type="hidden" name="back" value="/today" />
-                      <button className="rounded-md border border-line px-2 py-1 text-xs hover:bg-navy-50">Done</button>
+                      <button className="rounded-md border border-line px-3 py-2 text-sm sm:px-2 sm:py-1 sm:text-xs hover:bg-navy-50">Done</button>
                     </form>
                   </li>
                 ))}

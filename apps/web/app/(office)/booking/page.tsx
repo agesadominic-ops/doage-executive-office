@@ -52,7 +52,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
     <div className="space-y-8">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Executive Booking</p>
-        <h1 className="text-4xl font-semibold text-navy-900">Booking pages</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Booking pages</h1>
         <p className="mt-1 text-sm text-muted">Let people request a meeting at times you choose. Requests wait for your confirmation unless you say otherwise.</p>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
@@ -146,7 +146,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
                             {hidden(page.id)}
                             <input type="hidden" name="id" value={t.id} />
                             <input type="hidden" name="active" value={t.active ? "false" : "true"} />
-                            <button className="rounded-md border border-line px-2 py-1 text-xs hover:bg-navy-50">{t.active ? "Turn off" : "Turn on"}</button>
+                            <button className="rounded-md border border-line px-3 py-2 text-sm sm:px-2 sm:py-1 sm:text-xs hover:bg-navy-50">{t.active ? "Turn off" : "Turn on"}</button>
                           </form>
                           <form action={deleteMeetingType}>
                             {hidden(page.id)}

@@ -48,10 +48,10 @@ export function RecordTable({ spec, rows, business, canEdit, onChangeState, onDe
                       <input type="hidden" name="entity" value={spec.key} />
                       <input type="hidden" name="id" value={row.id} />
                       <label className="sr-only" htmlFor={`state-${row.id}`}>{stateField.label}</label>
-                      <select id={`state-${row.id}`} name="value" defaultValue={String(row[c])} className="h-8 rounded-md border border-line bg-white px-2 text-xs">
+                      <select id={`state-${row.id}`} name="value" defaultValue={String(row[c])} className="h-10 sm:h-8 rounded-md border border-line bg-white px-2 text-xs">
                         {stateField.options?.map((o) => <option key={o} value={o}>{labelFor(o)}</option>)}
                       </select>
-                      <button type="submit" className="h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
+                      <button type="submit" className="h-10 sm:h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
                     </form>
                   ) : (
                     cell(spec, row, c)

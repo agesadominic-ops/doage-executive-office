@@ -35,7 +35,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     <div className="space-y-6">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Administration</p>
-        <h1 className="text-4xl font-semibold text-navy-900">Team and access</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Team and access</h1>
         <p className="mt-1 text-sm text-muted">People see only what their role and grants allow. Assistants start with no access at all. Changes here ask for a fresh authenticator code.</p>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
@@ -65,7 +65,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                         <form action={changeRole} className="flex gap-1">
                           <input type="hidden" name="membership_id" value={p.membershipId} />
                           <label className="sr-only" htmlFor={`role-${p.membershipId}`}>Role</label>
-                          <select id={`role-${p.membershipId}`} name="role" defaultValue={roleKey} className="h-8 rounded-md border border-line bg-white px-2 text-xs">
+                          <select id={`role-${p.membershipId}`} name="role" defaultValue={roleKey} className="h-10 sm:h-8 rounded-md border border-line bg-white px-2 text-xs">
                             {roles.map((r) => <option key={r} value={r}>{ROLES[r].name}</option>)}
                           </select>
                           <Button size="sm" variant="outline" type="submit">Change role</Button>
@@ -94,13 +94,13 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                           <span className="truncate">{b.name}</span>
                           <span className="flex gap-1">
                             <label className="sr-only" htmlFor={`acc-${p.membershipId}-${b.id}`}>Access to {b.name}</label>
-                            <select id={`acc-${p.membershipId}-${b.id}`} name="level" defaultValue={accessLevel(p.membershipId, b.id)} className="h-8 rounded-md border border-line bg-white px-2 text-xs">
+                            <select id={`acc-${p.membershipId}-${b.id}`} name="level" defaultValue={accessLevel(p.membershipId, b.id)} className="h-10 sm:h-8 rounded-md border border-line bg-white px-2 text-xs">
                               <option value="none">No access</option>
                               <option value="view">View (grant)</option>
                               <option value="edit">View and edit (grant)</option>
                               <option value="member">Business member (role rights)</option>
                             </select>
-                            <button type="submit" className="h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
+                            <button type="submit" className="h-10 sm:h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
                           </span>
                         </form>
                       ))}

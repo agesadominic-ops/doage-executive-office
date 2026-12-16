@@ -1,8 +1,8 @@
-import Link from "next/link";
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
+import { MobileNav, type MobileSection } from "@/components/office/mobile-nav";
 import { requireOffice } from "@/lib/context";
 import { ROLES } from "@doage/core";
 import { signOut } from "../(auth)/login/actions";
@@ -10,6 +10,36 @@ import { selectBusiness, selectOrganisation } from "./actions";
 
 export default async function OfficeLayout({ children }: { children: React.ReactNode }) {
   const office = await requireOffice();
+  const { count: owed } = await office.supabase
+    .from("matters")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", office.org.id)
+    .in("status", ["new", "awaiting_my_response", "overdue"])
+    .or("triage.is.null,triage.neq.noise");
+  const repliesOwed = owed ?? 0;
+  const i = 18;
+  const sections: MobileSection[] = [
+    { title: "Executive Office", links: [
+      { href: "/today", label: "Today", icon: <LayoutDashboard size={i} /> },
+      { href: "/office", label: "My office", icon: <NotebookPen size={i} /> },
+      { href: "/agenda", label: "Agenda", icon: <ClipboardList size={i} /> },
+      { href: "/matters", label: "Pending matters", icon: <Inbox size={i} />, badge: repliesOwed },
+      { href: "/mail", label: "Mail", icon: <Mail size={i} /> },
+      { href: "/booking", label: "Booking", icon: <CalendarClock size={i} /> },
+    ] },
+    { title: "Business Portfolio Office", links: [
+      { href: "/portfolio", label: "Portfolio", icon: <Briefcase size={i} /> },
+      ...office.businesses.map((b) => ({ href: `/businesses/${b.slug}`, label: b.name, icon: <span className="block size-[18px]" /> })),
+    ] },
+    { title: "Knowledge Centre", links: [{ href: "/knowledge", label: "Documents and knowledge", icon: <Library size={i} /> }] },
+    { title: "Administration", links: [
+      ...(office.can("members.manage") ? [{ href: "/settings/team", label: "Team and access", icon: <Users size={i} /> }] : []),
+      { href: "/settings/mail", label: "Mail accounts", icon: <AtSign size={i} /> },
+      { href: "/settings/organisation", label: "Organisation", icon: <Settings size={i} /> },
+      { href: "/settings/security", label: "Security", icon: <KeyRound size={i} /> },
+      ...(office.can("audit.read") ? [{ href: "/settings/audit", label: "Audit log", icon: <ScrollText size={i} /> }] : []),
+    ] },
+  ];
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
@@ -21,7 +51,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           <NavLink href="/today"><LayoutDashboard size={16} /> Today</NavLink>
           <NavLink href="/office"><NotebookPen size={16} /> My office</NavLink>
           <NavLink href="/agenda"><ClipboardList size={16} /> Agenda</NavLink>
-          <NavLink href="/matters"><Inbox size={16} /> Pending matters</NavLink>
+          <NavLink href="/matters"><Inbox size={16} /> <span className="flex-1">Pending matters</span>{repliesOwed ? <span className="rounded-full bg-gold-500 px-2 text-[11px] font-semibold leading-5 text-navy-950">{repliesOwed}</span> : null}</NavLink>
           <NavLink href="/mail"><Mail size={16} /> Mail</NavLink>
           <NavLink href="/booking"><CalendarClock size={16} /> Booking</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business Portfolio Office</p>
@@ -53,24 +83,39 @@ export default async function OfficeLayout({ children }: { children: React.React
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 lg:px-8">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white/95 px-4 pb-2.5 pt-[calc(env(safe-area-inset-top)+0.625rem)] backdrop-blur lg:static lg:px-8 lg:py-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/doage-logo-horizontal-on-light.svg" alt="DOAGE Executive Office" className="h-8 lg:hidden" />
-          <BusinessSwitcher businesses={office.businesses} selected={office.selectedBusiness?.slug ?? null} action={selectBusiness} />
-          <nav className="flex gap-3 text-sm lg:hidden" aria-label="Mobile">
-            <Link href="/today">Today</Link>
-            <Link href="/office">Office</Link>
-            <Link href="/agenda">Agenda</Link>
-            <Link href="/matters">Matters</Link>
-            <Link href="/mail">Mail</Link>
-            <Link href="/booking">Booking</Link>
-            <Link href="/portfolio">Portfolio</Link>
-            <Link href="/knowledge">Knowledge</Link>
-            <Link href="/settings/organisation">Settings</Link>
-          </nav>
+          <img src="/brand/doage-mark-on-light.svg" alt="DOAGE Executive Office" className="size-9 shrink-0 lg:hidden" />
+          <div className="min-w-0 flex-1 lg:flex-none">
+            <BusinessSwitcher businesses={office.businesses} selected={office.selectedBusiness?.slug ?? null} action={selectBusiness} />
+          </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-5 sm:pt-8 lg:px-8 lg:pb-8">{children}</main>
       </div>
+      <MobileNav
+        tabs={[
+          { href: "/today", label: "Today", icon: <LayoutDashboard size={22} /> },
+          { href: "/matters", label: "Matters", icon: <Inbox size={22} />, badge: repliesOwed },
+          { href: "/mail", label: "Mail", icon: <Mail size={22} /> },
+          { href: "/office", label: "Office", icon: <NotebookPen size={22} /> },
+        ]}
+        sections={sections}
+        more={<Menu size={22} />}
+        account={
+          <>
+            <p className="truncate text-sm font-medium text-ivory-50">{office.profile.fullName}</p>
+            <p className="truncate text-xs text-muted-dark">{ROLES[office.membership.role].name} · {office.org.name}</p>
+            {office.organisations.length > 1 ? (
+              <OrganisationSwitcher organisations={office.organisations} selected={office.org.id} action={selectOrganisation} />
+            ) : null}
+            <form action={signOut} className="mt-3">
+              <button type="submit" className="flex h-10 items-center gap-2 text-sm text-muted-dark hover:text-ivory-100">
+                <LogOut size={16} /> Sign out
+              </button>
+            </form>
+          </>
+        }
+      />
     </div>
   );
 }

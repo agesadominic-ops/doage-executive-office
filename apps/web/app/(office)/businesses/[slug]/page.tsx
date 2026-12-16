@@ -38,7 +38,7 @@ export default async function BusinessPage({ params, searchParams }: Params) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Business Portfolio Office</p>
-          <h1 className="text-4xl font-semibold text-navy-900">{business.name}</h1>
+          <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">{business.name}</h1>
           {business.sector ? <p className="mt-1 text-sm text-muted">{business.sector}</p> : null}
         </div>
         {!canEdit ? <Badge tone="gold">Read-only access</Badge> : null}

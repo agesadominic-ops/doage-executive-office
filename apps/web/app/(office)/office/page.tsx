@@ -75,7 +75,7 @@ export default async function OfficePage({ searchParams }: { searchParams: Promi
     <div className="space-y-8">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Executive Office</p>
-        <h1 className="text-4xl font-semibold text-navy-900">My office</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">My office</h1>
         <p className="mt-1 text-sm text-muted">Your priorities, your promises and your private notes. Priorities and notes are visible only to you.</p>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
@@ -109,7 +109,7 @@ export default async function OfficePage({ searchParams }: { searchParams: Promi
                           <form action={setPriorityDone}>
                             <input type="hidden" name="id" value={p.id} />
                             <input type="hidden" name="done" value="true" />
-                            <button className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs hover:bg-navy-50" title="Mark done">
+                            <button className="inline-flex items-center gap-1 rounded-md border border-line px-3 py-2 text-sm sm:px-2 sm:py-1 sm:text-xs hover:bg-navy-50" title="Mark done">
                               <Check size={12} /> Done
                             </button>
                           </form>
@@ -132,7 +132,7 @@ export default async function OfficePage({ searchParams }: { searchParams: Promi
                             <select name="horizon" defaultValue={h} aria-label="Move to" className="h-7 rounded-md border border-line bg-white px-1 text-xs">
                               {HORIZONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                             </select>
-                            <button className="rounded-md border border-line px-2 py-1 text-xs hover:bg-navy-50">Move</button>
+                            <button className="rounded-md border border-line px-3 py-2 text-sm sm:px-2 sm:py-1 sm:text-xs hover:bg-navy-50">Move</button>
                           </form>
                           <form action={deletePriority}>
                             <input type="hidden" name="id" value={p.id} />

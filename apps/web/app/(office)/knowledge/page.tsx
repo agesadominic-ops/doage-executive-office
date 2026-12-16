@@ -63,7 +63,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
     <div className="space-y-8">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Knowledge Centre</p>
-        <h1 className="text-4xl font-semibold text-navy-900">Documents and institutional memory</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Documents and institutional memory</h1>
         <p className="mt-1 text-sm text-muted">
           {office.selectedBusiness ? `Showing ${office.selectedBusiness.name}.` : "Across every business you can see."} Files are private to your organisation and follow each business&apos;s access rules.
         </p>
