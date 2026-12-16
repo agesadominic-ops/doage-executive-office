@@ -70,6 +70,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       .returns<Array<{ id: string; title: string; matter_id: string | null }>>(),
     cq.returns<CommitmentRow[]>(),
   ]);
+  let radarQ = office.supabase.from("radar_signals").select("id", { count: "exact", head: true }).eq("org_id", office.org.id)
+    .eq("kind", "warning").eq("status", "open").in("importance", ["critical", "high"]);
+  if (office.selectedBusiness) radarQ = radarQ.eq("business_id", office.selectedBusiness.id);
+  const { count: urgentWarnings } = await radarQ;
   const { count: decisionsWaiting } = office.can("decisions.approve")
     ? await office.supabase.from("decisions").select("id", { count: "exact", head: true }).eq("org_id", office.org.id).in("status", ["in_review", "deferred"])
     : { count: 0 };
@@ -109,6 +113,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
+      {urgentWarnings ? (
+        <Link href="/radar" className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-red-200 bg-red-50 px-4 py-3 text-sm text-navy-900">
+          <span><span className="font-semibold">{urgentWarnings} urgent warning{urgentWarnings === 1 ? "" : "s"}</span> on the Opportunity Radar</span>
+          <span aria-hidden>→</span>
+        </Link>
+      ) : null}
       {decisionsWaiting ? (
         <Link href="/decisions" className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-gold-500 bg-gold-100/50 px-4 py-3 text-sm text-navy-900">
           <span><span className="font-semibold">{decisionsWaiting} decision{decisionsWaiting === 1 ? "" : "s"}</span> waiting for you in the Decision Room</span>
