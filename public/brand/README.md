@@ -1,6 +1,6 @@
 # DOAGE Executive Office brand assets
 
-Logo direction: **Ascent**. A geometric D with a brass upward chevron in its counter: the office that moves the executive from coordinating to directing.
+Logo direction: **Sovereign**. A classic serif D inside a double gilt frame, like an engraved seal: heritage, discretion and authority.
 
 All lettering is converted to outlines, so the SVGs render the same everywhere with no font loading.
 
@@ -8,15 +8,15 @@ All lettering is converted to outlines, so the SVGs render the same everywhere w
 
 | Token | Light surfaces | Dark surfaces |
 | --- | --- | --- |
-| Primary (emerald) | `#0F3B32` | background `#0C2A24` |
-| Accent (brass) | `#BF9445` | `#D2A957` |
-| Ivory | page `#F5F7F5` | text `#F1EFE8` |
-| Secondary text | `#4A5B55` | `#A9BBB4` |
+| Primary (navy) | `#0E1A2B` | background `#0E1A2B` |
+| Accent (gold) | `#B08D4C` | `#C9A45E` |
+| Ivory | page `#F7F4EC` | text `#F4EFE4` |
+| Secondary text | `#3C4658` | `#B9BFCB` |
 
 ## Type
 
-- Wordmark "DOAGE": Montserrat SemiBold (650), tracking +0.12em
-- "EXECUTIVE OFFICE": Montserrat Regular, wide tracking, set to the width of DOAGE
+- Wordmark "DOAGE" and the D monogram: Cormorant Garamond SemiBold (600), tracking +0.16em
+- "EXECUTIVE OFFICE": Montserrat Medium, wide tracking, set to the width of DOAGE
 - Fonts are Google Fonts, SIL Open Font License
 
 ## Files
@@ -31,7 +31,7 @@ All lettering is converted to outlines, so the SVGs render the same everywhere w
 | `app-icon.svg`, `app-icon-192.png`, `app-icon-512.png` | PWA icon (rounded) |
 | `app-icon-maskable.svg`, `app-icon-maskable-192.png`, `app-icon-maskable-512.png` | PWA maskable icon (full bleed, mark inside safe zone) |
 | `apple-touch-icon.png` | iOS home screen, 180 px |
-| `favicon.svg`, `favicon.ico`, `favicon-16/32/48.png` | Browser tab |
+| `favicon.svg`, `favicon.ico`, `favicon-16/32/48.png` | Browser tab (single, heavier frame so it reads at 16 px) |
 
 PNGs of the logos are exported at 2x.
 
@@ -47,7 +47,7 @@ export const metadata = {
     ],
     apple: "/brand/apple-touch-icon.png",
   },
-  themeColor: "#0C2A24",
+  themeColor: "#0E1A2B",
 };
 ```
 
@@ -58,12 +58,12 @@ export const metadata = {
   { "src": "/brand/app-icon-512.png", "sizes": "512x512", "type": "image/png" },
   { "src": "/brand/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
 ],
-"background_color": "#0C2A24",
-"theme_color": "#0C2A24"
+"background_color": "#0E1A2B",
+"theme_color": "#0E1A2B"
 ```
 
 ## Usage
 
-- Keep clear space around the logo of at least the height of the chevron.
-- Do not recolour the chevron except in the one-colour marks.
+- Keep clear space around the logo of at least the width of the gold frame line times four.
+- Keep the frame gold and the D in navy or ivory, except in the one-colour marks.
 - Minimum size: horizontal logo 120 px wide; mark 16 px.
