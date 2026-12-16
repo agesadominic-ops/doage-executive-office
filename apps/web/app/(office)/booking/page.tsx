@@ -58,7 +58,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
       <Notice>
-        Guests get emails when they book and when you confirm, decline or cancel, sent from the mailbox chosen under Mail accounts. Your Google or Outlook calendar isn&apos;t checked yet, so add busy times below.
+        Guests get emails when they book and when you confirm, decline or cancel, sent from the mailbox chosen under Mail accounts. Times when your <Link href="/settings/calendars" className="underline">connected calendars</Link> show you busy are never offered. You can also add busy times below.
       </Notice>
 
       {pages.length > 1 ? (

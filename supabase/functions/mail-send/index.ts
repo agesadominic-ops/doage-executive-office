@@ -4,6 +4,7 @@
 // blocks outbound 25 and 587.
 import postgres from "npm:postgres@3.4.7";
 import nodemailer from "npm:nodemailer@6.9.16";
+import { calendarFileFor } from "./ics.ts";
 
 const APP_URL = (Deno.env.get("APP_URL") ?? "https://doage-executive-office.vercel.app").replace(/\/$/, "");
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false });
@@ -76,6 +77,13 @@ export function render(e: Email, org: string) {
         p.guest_note ? `Their note: “${esc(p.guest_note)}”` : "", p.status === "confirmed" ? "" : "Confirm or decline it in Booking."].filter(Boolean),
         { href: `${APP_URL}/booking`, label: "Open Booking" });
       break;
+    case "booking_calendar_host":
+      subject = `${p.action === "cancelled" ? "Cancelled" : "Confirmed"}: ${p.meeting} with ${p.guest_name}, ${when(p)}`;
+      html = layout(org, [p.action === "cancelled"
+        ? `You cancelled <strong>${esc(p.meeting)}</strong> with ${esc(p.guest_name)} on ${at}. ${esc(p.guest_name)} has been told.`
+        : `You confirmed <strong>${esc(p.meeting)}</strong> with ${esc(p.guest_name)} (${esc(p.guest_email)}) on ${at}. ${esc(p.guest_name)} has been told.`,
+        p.action === "cancelled" ? "The attached file removes it from your calendar." : "Open the attached file to add it to your calendar."]);
+      break;
     case "booking_cancelled_host":
       subject = `Cancelled by guest: ${p.guest_name}, ${when(p)}`;
       html = layout(org, [`${esc(p.guest_name)} (${esc(p.guest_email)}) cancelled <strong>${esc(p.meeting)}</strong> on ${at}. The time is free again.`]);
@@ -110,7 +118,9 @@ async function run() {
       const sender = transports.get(e.org_id);
       if (!sender) throw new Error("No sending mailbox chosen yet. Choose one in Mail accounts.");
       const msg = render(e, sender.org);
-      await sender.t.sendMail({ from: sender.from, to: e.to_address, subject: msg.subject, text: msg.text, html: msg.html });
+      const ics = calendarFileFor(e.kind, e.payload);
+      await sender.t.sendMail({ from: sender.from, to: e.to_address, subject: msg.subject, text: msg.text, html: msg.html,
+        ...(ics ? { icalEvent: { method: ics.method, filename: ics.filename, content: ics.content } } : {}) });
       await sql`select app.record_email_result(${e.id}, true)`;
       sent++;
     } catch (err) {
