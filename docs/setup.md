@@ -52,3 +52,9 @@ Run `pnpm --filter @doage/worker start` as an always-on service with the variabl
    ```
 
    (Alternatively, the onboarding screen lets any new user create an organisation; the seed adds the DOAGE businesses and the internal unlimited plan.)
+
+## Free-tier hosting notes
+
+- Supabase Free and Vercel Hobby are enough for the MVP. Vercel builds `apps/web` (set as the project's root directory, Node 22, functions in `fra1` next to the Frankfurt database).
+- Only public values go in Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the publishable key) and `NEXT_PUBLIC_APP_URL`. The database password and service keys never go into the web app.
+- Supabase grants every table in `public` to `anon` and `authenticated` by default. Migration 0003 revokes those grants before applying its own, and the test shim mirrors Supabase's defaults so the tests catch a regression.
