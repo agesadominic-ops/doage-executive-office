@@ -70,6 +70,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       .returns<Array<{ id: string; title: string; matter_id: string | null }>>(),
     cq.returns<CommitmentRow[]>(),
   ]);
+  const { count: decisionsWaiting } = office.can("decisions.approve")
+    ? await office.supabase.from("decisions").select("id", { count: "exact", head: true }).eq("org_id", office.org.id).in("status", ["in_review", "deferred"])
+    : { count: 0 };
   const priorities = priorityRows ?? [];
   const promises = promiseRows ?? [];
   const matters = matterRows ?? [];
@@ -106,6 +109,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
+      {decisionsWaiting ? (
+        <Link href="/decisions" className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-gold-500 bg-gold-100/50 px-4 py-3 text-sm text-navy-900">
+          <span><span className="font-semibold">{decisionsWaiting} decision{decisionsWaiting === 1 ? "" : "s"}</span> waiting for you in the Decision Room</span>
+          <span aria-hidden>→</span>
+        </Link>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {[
