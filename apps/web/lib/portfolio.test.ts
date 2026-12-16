@@ -35,4 +35,12 @@ describe("portfolio record validation", () => {
   it("requires risk scores between 1 and 5", () => {
     expect(schemaFor(ENTITIES.risks).safeParse({ title: "FX", likelihood: "6" }).success).toBe(false);
   });
+  it("accepts monthly financials with a negative cash balance but not negative revenue", () => {
+    const spec = ENTITIES.financials;
+    const ok = schemaFor(spec).safeParse(formValues(spec, form({ period: "2026-11-01", revenue: "120000", expenses: "90000", cash_balance: "-5000", currency: "KES" })));
+    expect(ok.success).toBe(true);
+    expect(ok.data?.cash_balance).toBe(-5000);
+    expect(schemaFor(spec).safeParse({ period: "2026-11-01", revenue: "-1" }).success).toBe(false);
+    expect(schemaFor(spec).safeParse({ revenue: "10" }).success).toBe(false);
+  });
 });

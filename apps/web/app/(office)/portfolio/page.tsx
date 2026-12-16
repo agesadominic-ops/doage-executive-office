@@ -3,12 +3,12 @@ import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/compone
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { requireOffice } from "@/lib/context";
-import { formatMoney } from "@/lib/utils";
+import { formatDate, formatMoney } from "@/lib/utils";
 import { createBusiness } from "./actions";
 
 export const metadata = { title: "Portfolio" };
 
-type Totals = { pipeline: Map<string, number>; openDeals: number; activeProjects: number; atRisk: number; openRisks: number; highRisks: number; openActions: number; overdue: number };
+type Totals = { pipeline: Map<string, number>; openDeals: number; activeProjects: number; atRisk: number; openRisks: number; highRisks: number; openActions: number; overdue: number; repliesOwed: number; latestNet: Map<string, number>; latestPeriod: string | null };
 
 export default async function PortfolioPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
@@ -18,16 +18,18 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const ids = visible.map((b) => b.id);
   const today = new Date().toISOString().slice(0, 10);
 
-  const [deals, projects, risks, actions] = ids.length === 0 ? [{ data: [] }, { data: [] }, { data: [] }, { data: [] }] : await Promise.all([
+  const [deals, projects, risks, actions, matters, finance] = ids.length === 0 ? [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }] : await Promise.all([
     db.from("deals").select("business_id, stage, value_amount, currency").in("business_id", ids).not("stage", "in", "(won,lost)"),
     db.from("projects").select("business_id, status").in("business_id", ids).in("status", ["active", "at_risk"]),
     db.from("risks").select("business_id, likelihood, impact").in("business_id", ids).neq("status", "closed"),
     db.from("action_items").select("business_id, due_date").in("business_id", ids).in("status", ["open", "in_progress", "blocked"]),
+    db.from("matters").select("business_id").in("business_id", ids).in("status", ["new", "awaiting_my_response", "overdue"]).or("triage.is.null,triage.neq.noise"),
+    db.from("financials").select("business_id, period, currency, revenue, expenses").in("business_id", ids).order("period", { ascending: false }).limit(500),
   ]);
 
   const totals = new Map<string, Totals>();
   const t = (id: string) => {
-    if (!totals.has(id)) totals.set(id, { pipeline: new Map(), openDeals: 0, activeProjects: 0, atRisk: 0, openRisks: 0, highRisks: 0, openActions: 0, overdue: 0 });
+    if (!totals.has(id)) totals.set(id, { pipeline: new Map(), openDeals: 0, activeProjects: 0, atRisk: 0, openRisks: 0, highRisks: 0, openActions: 0, overdue: 0, repliesOwed: 0, latestNet: new Map(), latestPeriod: null });
     return totals.get(id)!;
   };
   for (const d of deals.data ?? []) {
@@ -49,6 +51,14 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     const x = t(a.business_id!);
     x.openActions += 1;
     if (a.due_date && a.due_date < today) x.overdue += 1;
+  }
+
+  for (const m of matters.data ?? []) if (m.business_id) t(m.business_id).repliesOwed += 1;
+  for (const f of finance.data ?? []) {
+    const x = t(f.business_id);
+    if (x.latestPeriod && f.period !== x.latestPeriod) continue;
+    x.latestPeriod = f.period;
+    x.latestNet.set(f.currency, (x.latestNet.get(f.currency) ?? 0) + Number(f.revenue ?? 0) - Number(f.expenses ?? 0));
   }
 
   const portfolioPipeline = new Map<string, number>();
@@ -100,6 +110,11 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
                     <div><dt className="text-muted">Pipeline</dt><dd className="font-medium">{!x || x.pipeline.size === 0 ? "None" : [...x.pipeline].map(([c, v]) => formatMoney(v, c)).join(" + ")}</dd></div>
                     <div><dt className="text-muted">Open deals</dt><dd className="font-medium">{x?.openDeals ?? 0}</dd></div>
                     <div><dt className="text-muted">Active projects</dt><dd className="font-medium">{x?.activeProjects ?? 0}{x?.atRisk ? <span className="text-warning"> ({x.atRisk} at risk)</span> : null}</dd></div>
+                    <div><dt className="text-muted">Replies owed</dt><dd className={`font-medium ${x?.repliesOwed ? "text-warning" : ""}`}>{x?.repliesOwed ?? 0}</dd></div>
+                    <div>
+                      <dt className="text-muted">Net, {x?.latestPeriod ? formatDate(x.latestPeriod).replace(/^\d+ /, "") : "latest month"}</dt>
+                      <dd className="font-medium">{!x || x.latestNet.size === 0 ? "Not recorded" : [...x.latestNet].map(([c, v]) => <span key={c} className={v < 0 ? "text-danger" : ""}>{formatMoney(v, c)} </span>)}</dd>
+                    </div>
                     <div><dt className="text-muted">Open actions</dt><dd className="font-medium">{x?.openActions ?? 0}{x?.overdue ? <span className="text-danger"> ({x.overdue} overdue)</span> : null}</dd></div>
                   </dl>
                 </Card>
