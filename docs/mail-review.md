@@ -14,7 +14,11 @@ paid API. It works only through SQL functions in the `app` schema:
 
 Insight keys: `triage` (`needs_reply`, `fyi`, `noise`), `title`, `summary`, `developments`,
 `open_questions`, `commitments`, `next_steps` (arrays of text), `due_date` (YYYY-MM-DD),
-`suggested_reply`.
+`suggested_reply`, and `commitment_items`: an array of
+`{"direction": "mine" | "theirs", "description", "counterpart", "due_date"}` for each clear promise in the
+thread ("mine" when Dominic promised something, "theirs" when someone promised him). These go to the
+Commitments register in My office; repeats of the same promise on a matter are ignored. Record only
+promises the emails actually state, never guessed ones.
 
 Rules the review follows:
 
