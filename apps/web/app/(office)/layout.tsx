@@ -1,4 +1,4 @@
-import { Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, ScrollText, Settings, Users } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
@@ -19,6 +19,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Executive Office</p>
           <NavLink href="/today"><LayoutDashboard size={16} /> Today</NavLink>
           <NavLink href="/agenda"><ClipboardList size={16} /> Agenda</NavLink>
+          <NavLink href="/mail"><Mail size={16} /> Mail</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business Portfolio Office</p>
           <NavLink href="/portfolio"><Briefcase size={16} /> Portfolio</NavLink>
           {office.businesses.map((b) => (
@@ -26,6 +27,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           ))}
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Administration</p>
           {office.can("members.manage") ? <NavLink href="/settings/team"><Users size={16} /> Team and access</NavLink> : null}
+          <NavLink href="/settings/mail"><AtSign size={16} /> Mail accounts</NavLink>
           <NavLink href="/settings/organisation"><Settings size={16} /> Organisation</NavLink>
           <NavLink href="/settings/security"><KeyRound size={16} /> Security</NavLink>
           {office.can("audit.read") ? <NavLink href="/settings/audit"><ScrollText size={16} /> Audit log</NavLink> : null}
@@ -52,6 +54,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           <nav className="flex gap-3 text-sm lg:hidden" aria-label="Mobile">
             <a href="/today">Today</a>
             <a href="/agenda">Agenda</a>
+            <a href="/mail">Mail</a>
             <a href="/portfolio">Portfolio</a>
             <a href="/settings/organisation">Settings</a>
           </nav>

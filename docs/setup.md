@@ -58,3 +58,19 @@ Run `pnpm --filter @doage/worker start` as an always-on service with the variabl
 - Supabase Free and Vercel Hobby are enough for the MVP. Vercel builds `apps/web` (set as the project's root directory, Node 22, functions in `fra1` next to the Frankfurt database).
 - Only public values go in Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the publishable key) and `NEXT_PUBLIC_APP_URL`. The database password and service keys never go into the web app.
 - Supabase grants every table in `public` to `anon` and `authenticated` by default. Migration 0003 revokes those grants before applying its own, and the test shim mirrors Supabase's defaults so the tests catch a regression.
+
+## Background worker on GitHub Actions (free)
+
+`.github/workflows/worker.yml` runs the worker every 30 minutes with `--once`: it queues a sync for every
+active mailbox, sends queued email and exits. GitHub only runs scheduled workflows on the repository's
+default branch, so set the default branch to `main` and merge the work there.
+
+1. In the Supabase SQL editor, create the worker's login with a password you generate (never paste it in chat):
+   `create role doage_worker_login login password '<long random password>' in role doage_worker;`
+2. In GitHub, add a repository secret `WORKER_DATABASE_URL` with the session pooler string from
+   Supabase (Connect → Session pooler), using `doage_worker_login.<project-ref>` as the user and the password above.
+3. Optional, for invitation emails: add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` secrets
+   for a mailbox that sends system email. Without them, invitations are marked as not sent.
+4. Run the workflow once from the Actions tab to check it.
+
+Mailbox passwords are not GitHub secrets: each person enters theirs on the Mail accounts page, and it is stored in Supabase Vault.

@@ -1,0 +1,53 @@
+name: Background worker
+
+# Free alternative to an always-on worker: every 30 minutes, sync mailboxes and send queued
+# email, then exit. Scheduled runs only happen on the repository's default branch.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: background-worker
+  cancel-in-progress: false
+
+jobs:
+  run-once:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check configuration
+        env:
+          WORKER_DATABASE_URL: ${{ secrets.WORKER_DATABASE_URL }}
+        run: |
+          if [ -z "$WORKER_DATABASE_URL" ]; then
+            echo "::warning::WORKER_DATABASE_URL secret is not set; skipping. See docs/setup.md."
+            echo "skip=true" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v4
+        if: env.skip != 'true'
+      - uses: pnpm/action-setup@v4
+        if: env.skip != 'true'
+      - uses: actions/setup-node@v4
+        if: env.skip != 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @doage/worker...
+        if: env.skip != 'true'
+      - name: Run queued jobs
+        if: env.skip != 'true'
+        working-directory: apps/worker
+        env:
+          DATABASE_URL: ${{ secrets.WORKER_DATABASE_URL }}
+          APP_URL: ${{ vars.APP_URL || 'https://doage-executive-office.vercel.app' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '465' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          WORKER_CONCURRENCY: "4"
+        run: node --experimental-strip-types src/main.ts --once
