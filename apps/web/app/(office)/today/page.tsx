@@ -2,12 +2,15 @@ import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
 import { daysWaiting, isOverdue, matterUrgency, todayIn } from "@doage/core";
 import { AgendaList, type AgendaRow } from "@/components/office/agenda-list";
+import { COMMITMENT_COLUMNS, CommitmentList, type CommitmentRow } from "@/components/office/commitment-list";
 import { MATTER_COLUMNS, MatterList, type MatterRow } from "@/components/office/matter-list";
 import { Card, CardBody, CardHeader, Notice } from "@/components/ui/card";
 import { requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
+import { daysFromNow } from "@/lib/utils";
 import { setActionStatus } from "../agenda/actions";
 import { setMatterStatus } from "../matters/actions";
+import { setCommitmentStatus, setPriorityDone } from "../office/actions";
 
 export const metadata = { title: "Today" };
 
@@ -39,13 +42,36 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     .order("last_activity_at", { ascending: false })
     .limit(300);
   if (office.selectedBusiness) mq = mq.eq("business_id", office.selectedBusiness.id);
-  const [{ data: items }, people, { count: memberCount }, { data: matterRows }, { count: mailboxCount }] = await Promise.all([
+  const weekAhead = daysFromNow(7).toISOString().slice(0, 10);
+  let cq = office.supabase
+    .from("commitments")
+    .select(COMMITMENT_COLUMNS)
+    .eq("org_id", office.org.id)
+    .eq("status", "open")
+    .eq("direction", "mine")
+    .lte("due_date", weekAhead)
+    .order("due_date")
+    .limit(8);
+  if (office.selectedBusiness) cq = cq.eq("business_id", office.selectedBusiness.id);
+  const [{ data: items }, people, { count: memberCount }, { data: matterRows }, { count: mailboxCount }, { data: priorityRows }, { data: promiseRows }] = await Promise.all([
     q.returns<AgendaRow[]>(),
     listPeople(office),
     office.supabase.from("memberships").select("id", { count: "exact", head: true }).eq("org_id", office.org.id),
     mq.returns<MatterRow[]>(),
     office.supabase.from("mail_accounts").select("id", { count: "exact", head: true }).eq("org_id", office.org.id),
+    office.supabase
+      .from("priorities")
+      .select("id, title, matter_id")
+      .eq("membership_id", office.membership.id)
+      .eq("horizon", "today")
+      .is("done_at", null)
+      .order("position")
+      .limit(7)
+      .returns<Array<{ id: string; title: string; matter_id: string | null }>>(),
+    cq.returns<CommitmentRow[]>(),
   ]);
+  const priorities = priorityRows ?? [];
+  const promises = promiseRows ?? [];
   const matters = matterRows ?? [];
   const now = new Date();
   const repliesOwed = matters
@@ -95,6 +121,49 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             </Card>
           </Link>
         ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Your priorities today" description="Only you can see these." action={<Link href="/office" className="text-xs text-navy-900 underline">My office</Link>} />
+          <CardBody>
+            {priorities.length === 0 ? (
+              <p className="text-sm text-muted">
+                No priorities set for today. <Link href="/office" className="underline">Choose up to three</Link> to keep the day focused.
+              </p>
+            ) : (
+              <ol className="space-y-2">
+                {priorities.map((p, i) => (
+                  <li key={p.id} className="flex items-center gap-3">
+                    <span className="font-display text-lg font-semibold text-gold-600">{i + 1}</span>
+                    <span className="flex-1 text-sm text-ink">
+                      {p.matter_id ? <Link href={`/matters/${p.matter_id}`} className="hover:underline">{p.title}</Link> : p.title}
+                    </span>
+                    <form action={setPriorityDone}>
+                      <input type="hidden" name="id" value={p.id} />
+                      <input type="hidden" name="done" value="true" />
+                      <input type="hidden" name="back" value="/today" />
+                      <button className="rounded-md border border-line px-2 py-1 text-xs hover:bg-navy-50">Done</button>
+                    </form>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Promises due" description="What you promised, due within a week" action={<Link href="/office" className="text-xs text-navy-900 underline">All commitments</Link>} />
+          <CardBody className="py-1">
+            <CommitmentList
+              items={promises}
+              today={today}
+              back="/today"
+              onStatus={setCommitmentStatus}
+              businessName={(id) => office.businesses.find((b) => b.id === id)?.name ?? null}
+              empty="No promises due this week"
+            />
+          </CardBody>
+        </Card>
       </div>
 
       <Card>

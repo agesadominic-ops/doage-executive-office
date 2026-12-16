@@ -18,3 +18,8 @@ export function formatDateTime(value: string, timeZone = "Africa/Nairobi") {
 export function formatMoney(amount: number, currency: string) {
   return new Intl.NumberFormat("en-KE", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
 }
+
+/** The instant `days` from now (negative for the past). Kept out of components so render stays pure. */
+export function daysFromNow(days: number) {
+  return new Date(Date.now() + days * 86400_000);
+}

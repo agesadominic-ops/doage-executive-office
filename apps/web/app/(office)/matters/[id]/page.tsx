@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MATTER_STATUSES, MATTER_STATUS_LABELS, type MatterStatus } from "@doage/core";
+import { COMMITMENT_COLUMNS, CommitmentList, type CommitmentRow } from "@/components/office/commitment-list";
 import { MATTER_COLUMNS, MatterStatusBadge, type MatterRow } from "@/components/office/matter-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, Notice } from "@/components/ui/card";
@@ -8,7 +9,9 @@ import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { formatDateTime } from "@/lib/utils";
+import { todayIn } from "@doage/core";
 import { addMatterNote, setMatterStatus, setMatterTriage, updateMatter } from "../actions";
+import { addCommitment, addPriority, setCommitmentStatus } from "../../office/actions";
 
 export const metadata = { title: "Matter" };
 
@@ -34,12 +37,13 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
     .maybeSingle<MatterRow & { owner_membership_id: string | null; account_id: string | null; insight: Insight | null; suggested_reply: string | null; reviewed_at: string | null }>();
   if (!matter) notFound();
 
-  const [{ data: events }, people, { data: message }] = await Promise.all([
+  const [{ data: events }, people, { data: message }, { data: commitmentRows }] = await Promise.all([
     office.supabase.from("matter_events").select("id, type, from_status, to_status, actor_id, note, created_at").eq("matter_id", id).order("created_at", { ascending: false }).limit(100).returns<Event[]>(),
     listPeople(office),
     matter.last_message_id
       ? office.supabase.from("mail_messages").select("id, from_name, from_address, subject, sent_at, body_text").eq("id", matter.last_message_id).maybeSingle<Message>()
       : Promise.resolve({ data: null as Message | null }),
+    office.supabase.from("commitments").select(COMMITMENT_COLUMNS).eq("matter_id", id).order("created_at").returns<CommitmentRow[]>(),
   ]);
   const tz = office.profile.timezone;
   const nameOfUser = (userId: string | null) => (userId ? people.find((p) => p.userId === userId)?.name ?? "Someone" : "The system");
@@ -108,6 +112,33 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
           ) : null}
 
           <Card>
+            <CardHeader title="Commitments" description="Promises in this matter, yours and theirs. They also appear in My office." />
+            <CardBody className="space-y-4">
+              <CommitmentList
+                items={commitmentRows ?? []}
+                today={todayIn(tz)}
+                back={back}
+                onStatus={setCommitmentStatus}
+                businessName={() => null}
+                showMatterLink={false}
+                empty="No commitments recorded"
+              />
+              <form action={addCommitment} className="grid gap-2 sm:grid-cols-[130px_1fr_150px_auto] sm:items-end">
+                <input type="hidden" name="back" value={back} />
+                <input type="hidden" name="matter_id" value={id} />
+                <input type="hidden" name="counterpart" value={matter.counterpart_name ?? matter.counterpart_address ?? ""} />
+                <Select name="direction" defaultValue="mine" aria-label="Who promised">
+                  <option value="mine">I promised</option>
+                  <option value="theirs">They promised</option>
+                </Select>
+                <Input name="description" placeholder="What was promised" required minLength={2} maxLength={500} aria-label="Promise" />
+                <Input name="due_date" type="date" aria-label="Due" />
+                <Button type="submit" variant="outline">Record</Button>
+              </form>
+            </CardBody>
+          </Card>
+
+          <Card>
             <CardHeader title="History and notes" />
             <CardBody>
               <form action={addMatterNote} className="mb-4 flex gap-2">
@@ -134,6 +165,23 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
         </div>
 
         <div className="space-y-6">
+          <Card>
+            <CardHeader title="Make it a priority" />
+            <CardBody>
+              <form action={addPriority} className="flex gap-2">
+                <input type="hidden" name="back" value={back} />
+                <input type="hidden" name="matter_id" value={id} />
+                <input type="hidden" name="title" value={matter.title.slice(0, 300)} />
+                <Select name="horizon" defaultValue="today" aria-label="When">
+                  <option value="today">Today</option>
+                  <option value="week">This week</option>
+                  <option value="quarter">This quarter</option>
+                </Select>
+                <Button type="submit" variant="outline">Add</Button>
+              </form>
+            </CardBody>
+          </Card>
+
           <Card>
             <CardHeader title="Status" />
             <CardBody>
