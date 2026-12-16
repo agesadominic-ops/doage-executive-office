@@ -206,7 +206,7 @@ describe("role escalation guards", () => {
 });
 
 describe("invitations", () => {
-  it("queues an email job and lets only the invited address accept once", async () => {
+  it("queues an invitation email and lets only the invited address accept once", async () => {
     const invitee = await createUser(pool, "Invitee");
     const invId = await asUser(pool, ownerA, async (c) => {
       const r = await c.query(
@@ -215,7 +215,7 @@ describe("invitations", () => {
       );
       return r.rows[0].id as string;
     });
-    const job = await pool.query("select payload from graphile_worker._private_jobs where key = $1", [`invitation:${invId}`]);
+    const job = await pool.query("select payload from public.outbound_emails where kind = 'invitation' and related_id = $1", [invId]);
     expect(job.rowCount).toBe(1);
     const token = job.rows[0].payload.token as string;
     expect(token).toMatch(/^[0-9a-f]{64}$/);

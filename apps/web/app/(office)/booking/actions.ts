@@ -193,5 +193,5 @@ export async function decideBooking(form: FormData) {
   if (error || count === 0) fail(to, error ? explain(error) : "You do not have permission to change that booking.");
   refresh();
   const word = { confirmed: "confirmed", declined: "declined", cancelled: "cancelled" }[parsed.data.status];
-  done(to, `Booking ${word}. The guest is not emailed automatically yet: reply to them from your mail.`);
+  done(to, `Booking ${word}. The guest will be emailed.`);
 }

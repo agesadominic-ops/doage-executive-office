@@ -1,0 +1,131 @@
+// Supabase Edge Function: sends queued system email (booking notices, invitations) from the
+// organisation's chosen mailbox over SMTP. Woken by app.request_mail_send() when mail is queued,
+// and every five minutes by pg_cron while anything is due. Port 465 (SSL) is used: Supabase
+// blocks outbound 25 and 587.
+import postgres from "npm:postgres@3.4.7";
+import nodemailer from "npm:nodemailer@6.9.16";
+
+const APP_URL = (Deno.env.get("APP_URL") ?? "https://doage-executive-office.vercel.app").replace(/\/$/, "");
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false });
+
+type Email = { id: string; org_id: string; kind: string; to_address: string; payload: Record<string, unknown>; attempts: number };
+type Sender = { email_address: string; display_name: string; username: string; password: string; smtp_host: string; smtp_port: number; smtp_tls: boolean };
+
+const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const ROLE_NAMES: Record<string, string> = { owner: "an owner", admin: "an administrator", executive: "an executive", assistant: "an executive assistant", member: "a team member", viewer: "a viewer" };
+
+function when(p: Record<string, unknown>) {
+  const tz = String(p.timezone || "Africa/Nairobi");
+  const start = new Date(String(p.starts_at));
+  const end = new Date(String(p.ends_at));
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz }).format(start);
+  const t = (d: Date) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(d);
+  return `${day}, ${t(start)} to ${t(end)} (${tz.replace(/_/g, " ")})`;
+}
+
+function layout(org: string, paragraphs: string[], button?: { href: string; label: string }, footer?: string) {
+  const body = paragraphs.map((p) => `<p style="margin:0 0 14px">${p}</p>`).join("");
+  const cta = button ? `<p style="margin:26px 0"><a href="${esc(button.href)}" style="background:#0E1A2B;color:#F4EFE4;padding:12px 20px;border-radius:8px;text-decoration:none">${esc(button.label)}</a></p>` : "";
+  return `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#F7F4EC;padding:28px;color:#141C2B;font-size:15px;line-height:1.5">
+<div style="max-width:540px;margin:auto;background:#fff;border:1px solid #DDD8CB;border-radius:12px;padding:30px">
+<p style="font-family:Georgia,serif;font-size:21px;color:#0E1A2B;margin:0 0 18px">${esc(org)}</p>${body}${cta}
+${footer ? `<p style="font-size:13px;color:#3C4658;margin:18px 0 0">${footer}</p>` : ""}</div></body></html>`;
+}
+
+const strip = (html: string) => html.replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, "$2: $1").replace(/<br\s*\/?>/g, "\n").replace(/<\/p>/g, "\n\n").replace(/<[^>]+>/g, "")
+  .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, "\n\n").trim();
+
+export function render(e: Email, org: string) {
+  const p = e.payload;
+  const manage = p.token ? `${APP_URL}/book/manage/${p.booking_id}?t=${p.token}` : null;
+  const meeting = `<strong>${esc(p.meeting)}</strong> with ${esc(p.host_name)}`;
+  const at = esc(when(p));
+  const where = p.location ? `Where: ${esc(p.location)}` : "";
+  let subject = "";
+  let html = "";
+  switch (e.kind) {
+    case "invitation": {
+      const link = `${APP_URL}/invite/${p.token}`;
+      const who = p.inviter_name ? `${esc(p.inviter_name)} has` : "You have been";
+      subject = `Invitation to ${p.organisation_name} on DOAGE Executive Office`;
+      html = layout(String(p.organisation_name), [`${who} invited you to join <strong>${esc(p.organisation_name)}</strong> on DOAGE Executive Office as ${esc(ROLE_NAMES[String(p.role_key)] ?? "a member")}.`],
+        { href: link, label: "Accept invitation" }, "The link works only for this email address and expires in 7 days. If you were not expecting this, you can ignore this email.");
+      break;
+    }
+    case "booking_received":
+      subject = `Request received: ${p.meeting} on ${when(p)}`;
+      html = layout(org, [`Dear ${esc(p.guest_name)},`, `Thank you. Your request for ${meeting} has been received and will be confirmed by email.`, `When: ${at}`, where].filter(Boolean),
+        manage ? { href: manage, label: "View or cancel your request" } : undefined, "Keep this email: the button above is your private link to this booking.");
+      break;
+    case "booking_confirmed":
+      subject = `Confirmed: ${p.meeting} on ${when(p)}`;
+      html = layout(org, [`Dear ${esc(p.guest_name)},`, `Your meeting is confirmed: ${meeting}.`, `When: ${at}`, where].filter(Boolean),
+        manage ? { href: manage, label: "View or cancel" } : undefined, manage ? "Keep this email: the button above is your private link to this booking." : "To change or cancel, use the link in your first email.");
+      break;
+    case "booking_declined":
+      subject = `Your meeting request: ${p.meeting}`;
+      html = layout(org, [`Dear ${esc(p.guest_name)},`, `Thank you for your request for ${meeting} on ${at}. Unfortunately this time cannot be accommodated.`, `You are welcome to choose another time on the booking page.`]);
+      break;
+    case "booking_cancelled":
+      subject = `Cancelled: ${p.meeting} on ${when(p)}`;
+      html = layout(org, [`Dear ${esc(p.guest_name)},`, `Your meeting (${meeting} on ${at}) has been cancelled. We apologise for any inconvenience.`]);
+      break;
+    case "booking_request_host":
+      subject = `${p.status === "confirmed" ? "New meeting" : "New meeting request"}: ${p.guest_name}, ${when(p)}`;
+      html = layout(org, [`${esc(p.guest_name)} (${esc(p.guest_email)}) ${p.status === "confirmed" ? "booked" : "asked for"} <strong>${esc(p.meeting)}</strong> on ${at}.`,
+        p.guest_note ? `Their note: “${esc(p.guest_note)}”` : "", p.status === "confirmed" ? "" : "Confirm or decline it in Booking."].filter(Boolean),
+        { href: `${APP_URL}/booking`, label: "Open Booking" });
+      break;
+    case "booking_cancelled_host":
+      subject = `Cancelled by guest: ${p.guest_name}, ${when(p)}`;
+      html = layout(org, [`${esc(p.guest_name)} (${esc(p.guest_email)}) cancelled <strong>${esc(p.meeting)}</strong> on ${at}. The time is free again.`]);
+      break;
+    default:
+      throw new Error(`Unknown email kind ${e.kind}`);
+  }
+  return { subject, html, text: strip(html) };
+}
+
+async function authorised(req: Request) {
+  const token = req.headers.get("x-sync-token") ?? "";
+  if (!token) return false;
+  const [row] = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'mail_sync_token'`;
+  return Boolean(row) && row.decrypted_secret === token;
+}
+
+async function run() {
+  const emails = await sql<Email[]>`select * from app.claim_outbound_emails(10)`;
+  const transports = new Map<string, { t: ReturnType<typeof nodemailer.createTransport>; from: string; org: string } | null>();
+  let sent = 0;
+  for (const e of emails) {
+    try {
+      if (!transports.has(e.org_id)) {
+        const [s] = await sql<Sender[]>`select * from app.sender_credentials(${e.org_id})`;
+        transports.set(e.org_id, s ? {
+          t: nodemailer.createTransport({ host: s.smtp_host, port: s.smtp_port, secure: s.smtp_port === 465 || s.smtp_tls,
+            auth: { user: s.username, pass: s.password }, connectionTimeout: 15_000, socketTimeout: 30_000 }),
+          from: `"${s.display_name.replace(/"/g, "")}" <${s.email_address}>`, org: s.display_name,
+        } : null);
+      }
+      const sender = transports.get(e.org_id);
+      if (!sender) throw new Error("No sending mailbox chosen yet. Choose one in Mail accounts.");
+      const msg = render(e, sender.org);
+      await sender.t.sendMail({ from: sender.from, to: e.to_address, subject: msg.subject, text: msg.text, html: msg.html });
+      await sql`select app.record_email_result(${e.id}, true)`;
+      sent++;
+    } catch (err) {
+      const message = (err as Error).message?.includes("Invalid login") || (err as { code?: string }).code === "EAUTH"
+        ? "The mail server rejected the sending mailbox's password. Update it in Mail accounts."
+        : `Could not send: ${(err as Error).message}`;
+      await sql`select app.record_email_result(${e.id}, false, ${message})`;
+    }
+  }
+  for (const v of transports.values()) v?.t.close();
+  return { claimed: emails.length, sent };
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  if (!(await authorised(req))) return new Response("Forbidden", { status: 403 });
+  return Response.json(await run());
+});
