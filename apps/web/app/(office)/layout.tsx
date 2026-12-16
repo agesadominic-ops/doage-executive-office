@@ -1,10 +1,11 @@
 import { Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, ScrollText, Settings, Users } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
+import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
 import { requireOffice } from "@/lib/context";
 import { ROLES } from "@doage/core";
 import { signOut } from "../(auth)/login/actions";
-import { selectBusiness } from "./actions";
+import { selectBusiness, selectOrganisation } from "./actions";
 
 export default async function OfficeLayout({ children }: { children: React.ReactNode }) {
   const office = await requireOffice();
@@ -32,6 +33,9 @@ export default async function OfficeLayout({ children }: { children: React.React
         <div className="mt-6 border-t border-navy-800 px-3 pt-4">
           <p className="truncate text-sm text-ivory-100">{office.profile.fullName}</p>
           <p className="truncate text-xs text-muted-dark">{ROLES[office.membership.role].name} · {office.org.name}</p>
+          {office.organisations.length > 1 ? (
+            <OrganisationSwitcher organisations={office.organisations} selected={office.org.id} action={selectOrganisation} />
+          ) : null}
           <form action={signOut} className="mt-3">
             <button type="submit" className="flex items-center gap-2 text-xs text-muted-dark hover:text-ivory-100">
               <LogOut size={14} /> Sign out

@@ -19,7 +19,13 @@ export type Organisation = {
   plan_id: string | null;
 };
 
-type MembershipRow = { id: string; org_id: string; title: string | null; roles: { key: string; requires_mfa: boolean } | null };
+type MembershipRow = {
+  id: string;
+  org_id: string;
+  title: string | null;
+  roles: { key: string; requires_mfa: boolean } | null;
+  organisations: { name: string } | null;
+};
 
 /** The signed-in user, validated against Supabase Auth, plus their MFA state. */
 export const getSession = cache(async () => {
@@ -51,7 +57,7 @@ export const requireOffice = cache(async () => {
 
   const { data: memberships, error } = await supabase
     .from("memberships")
-    .select("id, org_id, title, roles(key, requires_mfa)")
+    .select("id, org_id, title, roles(key, requires_mfa), organisations(name)")
     .eq("user_id", user.id)
     .eq("status", "active")
     .order("created_at")
@@ -86,6 +92,8 @@ export const requireOffice = cache(async () => {
     org,
     membership: { id: membership.id, title: membership.title, role: roleKey as RoleKey },
     otherOrganisations: memberships.filter((m) => m.org_id !== membership.org_id).map((m) => m.org_id),
+    /** Every organisation the user belongs to (names are hidden by RLS until MFA where the role needs it). */
+    organisations: memberships.map((m) => ({ id: m.org_id, name: m.organisations?.name ?? "Organisation" })),
     profile: { fullName: profile?.full_name || user.email, timezone: profile?.timezone || org.settings.timezone || "Africa/Nairobi" },
     permissions,
     can: (p: Permission) => permissions.has(p),
