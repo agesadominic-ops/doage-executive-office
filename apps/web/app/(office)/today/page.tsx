@@ -7,6 +7,7 @@ import { MATTER_COLUMNS, MatterList, type MatterRow } from "@/components/office/
 import { Card, CardBody, CardHeader, Notice } from "@/components/ui/card";
 import { requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
+import { daysFromNow } from "@/lib/utils";
 import { setActionStatus } from "../agenda/actions";
 import { setMatterStatus } from "../matters/actions";
 import { setCommitmentStatus, setPriorityDone } from "../office/actions";
@@ -41,7 +42,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     .order("last_activity_at", { ascending: false })
     .limit(300);
   if (office.selectedBusiness) mq = mq.eq("business_id", office.selectedBusiness.id);
-  const weekAhead = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+  const weekAhead = daysFromNow(7).toISOString().slice(0, 10);
   let cq = office.supabase
     .from("commitments")
     .select(COMMITMENT_COLUMNS)

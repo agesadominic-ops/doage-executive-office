@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { requireOffice } from "@/lib/context";
-import { formatDateTime } from "@/lib/utils";
+import { daysFromNow, formatDateTime } from "@/lib/utils";
 import {
   addCommitment,
   addNote,
@@ -36,7 +36,7 @@ export default async function OfficePage({ searchParams }: { searchParams: Promi
   const office = await requireOffice();
   const tz = office.profile.timezone;
   const today = todayIn(tz);
-  const since = new Date(Date.now() - 7 * 86400_000).toISOString();
+  const since = daysFromNow(-7).toISOString();
 
   let cq = office.supabase
     .from("commitments")
