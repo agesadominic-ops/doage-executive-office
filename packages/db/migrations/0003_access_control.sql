@@ -231,6 +231,9 @@ create policy action_items_delete on public.action_items for delete to authentic
   using (created_by = auth.uid() and app.has_permission(org_id, 'agenda.manage'));
 
 -- Table privileges: RLS decides rows; these decide which verbs exist at all.
+-- Supabase's default privileges grant every table in public to anon and authenticated;
+-- clear those so only the grants below apply (the column-level updates depend on this).
+revoke all on all tables in schema public from anon, authenticated;
 grant select on all tables in schema public to authenticated;
 grant insert, update, delete on public.businesses, public.business_members, public.access_grants,
   public.contacts, public.projects, public.deals, public.partnerships, public.kpis, public.kpi_values,
@@ -241,5 +244,4 @@ grant update (full_name, timezone, avatar_url) on public.profiles to authenticat
 grant update (revoked_at) on public.invitations to authenticated;
 grant update (role_id, status, title) on public.memberships to authenticated;
 grant delete on public.memberships to authenticated;
-revoke all on all tables in schema public from anon;
 grant execute on all functions in schema app to authenticated;

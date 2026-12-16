@@ -54,6 +54,16 @@ describe("schema hygiene", () => {
     expect(r.rows.map((x) => x.relname)).toEqual([]);
   });
 
+  it("limits signed-in users to column-level updates on sensitive tables", async () => {
+    const r = await pool.query(
+      `select table_name, privilege_type from information_schema.role_table_grants
+       where grantee = 'authenticated' and table_schema = 'public'
+         and table_name in ('invitations', 'memberships', 'organisations', 'profiles', 'audit_events')
+         and privilege_type in ('INSERT', 'UPDATE', 'TRUNCATE')`,
+    );
+    expect(r.rows).toEqual([]);
+  });
+
   it("gives the anon role no table access", async () => {
     const r = await pool.query(
       `select table_name from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'`,
