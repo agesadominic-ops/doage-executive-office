@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
@@ -23,6 +23,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           <NavLink href="/agenda"><ClipboardList size={16} /> Agenda</NavLink>
           <NavLink href="/matters"><Inbox size={16} /> Pending matters</NavLink>
           <NavLink href="/mail"><Mail size={16} /> Mail</NavLink>
+          <NavLink href="/booking"><CalendarClock size={16} /> Booking</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business Portfolio Office</p>
           <NavLink href="/portfolio"><Briefcase size={16} /> Portfolio</NavLink>
           {office.businesses.map((b) => (
@@ -62,6 +63,7 @@ export default async function OfficeLayout({ children }: { children: React.React
             <Link href="/agenda">Agenda</Link>
             <Link href="/matters">Matters</Link>
             <Link href="/mail">Mail</Link>
+            <Link href="/booking">Booking</Link>
             <Link href="/portfolio">Portfolio</Link>
             <Link href="/knowledge">Knowledge</Link>
             <Link href="/settings/organisation">Settings</Link>
