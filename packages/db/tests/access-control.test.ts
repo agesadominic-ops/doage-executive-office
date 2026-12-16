@@ -262,3 +262,25 @@ describe("plan limits", () => {
     await expect(createBusiness(pool, solo, org, "second")).rejects.toThrow(/plan limit/);
   });
 });
+
+describe("worker role", () => {
+  it("cannot read tenant tables but can record invitation delivery", async () => {
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local role doage_worker");
+      await expect(c.query("select 1 from public.businesses")).rejects.toThrow(/permission denied/);
+      await c.query("rollback");
+      await c.query("begin");
+      await c.query("set local role doage_worker");
+      const inv = await pool.query("select id from public.invitations limit 1");
+      await c.query("select app.record_invitation_delivery($1, true, null)", [inv.rows[0].id]);
+      await c.query("commit");
+      const after = await pool.query("select delivery_status from public.invitations where id = $1", [inv.rows[0].id]);
+      expect(after.rows[0].delivery_status).toBe("sent");
+    } finally {
+      await c.query("rollback").catch(() => {});
+      c.release();
+    }
+  });
+});
