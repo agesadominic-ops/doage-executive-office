@@ -23,7 +23,7 @@ export default async function OrganisationPage({ searchParams }: { searchParams:
     <div className="space-y-6">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Administration</p>
-        <h1 className="text-4xl font-semibold text-navy-900">Organisation</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Organisation</h1>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}

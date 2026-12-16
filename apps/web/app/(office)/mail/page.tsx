@@ -62,7 +62,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Executive Office</p>
-          <h1 className="text-4xl font-semibold text-navy-900">Mail</h1>
+          <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Mail</h1>
         </div>
         <Link href="/settings/mail"><Button variant="outline">Mail accounts</Button></Link>
       </div>
@@ -82,7 +82,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
             ))}
             <form className="ml-auto flex gap-2" action="/mail">
               {accountId ? <input type="hidden" name="account" value={accountId} /> : null}
-              <input name="q" defaultValue={term} placeholder="Search subject or sender" className="h-9 w-56 rounded-lg border border-line px-3" />
+              <input name="q" defaultValue={term} placeholder="Search subject or sender" className="h-10 w-full sm:h-9 sm:w-56 rounded-lg border border-line px-3" />
               <Button type="submit" size="sm" variant="outline">Search</Button>
             </form>
           </div>

@@ -34,7 +34,7 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
     .order("last_activity_at", { ascending: view === "waiting" })
     .limit(300);
   if (office.selectedBusiness) q = q.eq("business_id", office.selectedBusiness.id);
-  // Claude's "no reply needed" matters stay open but move out of the way, into Filtered out.
+  // The assistant's "no reply needed" matters stay open but move out of the way, into Filtered out.
   q = view === "filtered" ? q.eq("triage", "noise") : view === "done" ? q : q.or("triage.is.null,triage.neq.noise");
   let counts = office.supabase.from("matters").select("status, triage").eq("org_id", office.org.id).not("status", "in", "(resolved,closed)");
   if (office.selectedBusiness) counts = counts.eq("business_id", office.selectedBusiness.id);

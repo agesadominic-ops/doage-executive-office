@@ -51,10 +51,10 @@ export function AgendaList({ items, today, ownerName, businessName, onStatus, ba
                 <input type="hidden" name="id" value={item.id} />
                 <input type="hidden" name="back" value={back} />
                 <label className="sr-only" htmlFor={`status-${item.id}`}>Status</label>
-                <select id={`status-${item.id}`} name="status" defaultValue={item.status} className="h-8 rounded-md border border-line bg-white px-2 text-xs">
+                <select id={`status-${item.id}`} name="status" defaultValue={item.status} className="h-10 sm:h-8 rounded-md border border-line bg-white px-2 text-xs">
                   {ACTION_STATUSES.map((s) => <option key={s} value={s}>{labelFor(s)}</option>)}
                 </select>
-                <button type="submit" className="h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
+                <button type="submit" className="h-10 sm:h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
               </form>
             ) : <Badge>{labelFor(item.status)}</Badge>}
           </li>

@@ -42,7 +42,7 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
     <div className="space-y-6">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Administration</p>
-        <h1 className="text-4xl font-semibold text-navy-900">Mail accounts</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Mail accounts</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
           Connect your cPanel mailboxes. Passwords are checked with your mail server, then stored encrypted in Supabase Vault.
           Nobody can read them back, including you. Recent mail syncs automatically every 30 minutes.

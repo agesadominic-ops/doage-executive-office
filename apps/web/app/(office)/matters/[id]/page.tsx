@@ -72,8 +72,8 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
                 title="What it is about"
                 description={
                   matter.reviewed_at
-                    ? `Reviewed by Claude ${formatDateTime(matter.reviewed_at, tz)}. Based only on the emails shown here; check them before acting.`
-                    : matter.detected_by === "rules" ? "Opened by rules from the latest email. Claude has not reviewed it yet." : undefined
+                    ? `Reviewed by the Executive Assistant ${formatDateTime(matter.reviewed_at, tz)}. Based only on the emails shown here; check them before acting.`
+                    : matter.detected_by === "rules" ? "Opened by rules from the latest email. The Executive Assistant has not reviewed it yet." : undefined
                 }
               />
               <CardBody className="space-y-3 text-sm">
@@ -91,7 +91,7 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
 
           {matter.suggested_reply ? (
             <Card>
-              <CardHeader title="Suggested reply" description="A draft from Claude. Nothing is sent from here: copy it into your mail app, edit it and send it yourself." />
+              <CardHeader title="Suggested reply" description="A draft from your Executive Assistant. Nothing is sent from here: copy it into your mail app, edit it and send it yourself." />
               <CardBody>
                 <Textarea readOnly defaultValue={matter.suggested_reply} className="min-h-40" aria-label="Suggested reply" />
               </CardBody>
@@ -205,7 +205,7 @@ export default async function MatterPage({ params, searchParams }: { params: Pro
           </Card>
 
           <Card>
-            <CardHeader title="Does it need you?" description="Your choice here is kept; Claude will not change it." />
+            <CardHeader title="Does it need you?" description="Your choice here is kept and will not be changed automatically." />
             <CardBody>
               <form action={setMatterTriage} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={id} />

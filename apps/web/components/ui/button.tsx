@@ -13,7 +13,7 @@ export const buttonVariants = cva(
         ghost: "text-ink hover:bg-navy-50",
         danger: "bg-danger text-white hover:opacity-90",
       },
-      size: { sm: "h-8 px-3", md: "h-10 px-4", lg: "h-11 px-5 text-base" },
+      size: { sm: "h-10 px-3 sm:h-8", md: "h-11 px-4 sm:h-10", lg: "h-12 px-5 text-base sm:h-11" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

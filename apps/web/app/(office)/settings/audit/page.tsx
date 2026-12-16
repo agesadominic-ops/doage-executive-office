@@ -32,7 +32,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     <div className="space-y-6">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Administration</p>
-        <h1 className="text-4xl font-semibold text-navy-900">Audit log</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Audit log</h1>
         <p className="mt-1 text-sm text-muted">Append-only record of access and administrative changes. Nobody, including owners, can edit or delete it.</p>
       </div>
       <Card>

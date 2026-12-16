@@ -16,7 +16,7 @@ export default async function SecurityPage() {
     <div className="space-y-6">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Administration</p>
-        <h1 className="text-4xl font-semibold text-navy-900">Security</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Security</h1>
       </div>
       <Card>
         <CardHeader title="Two-factor authentication" description="Authenticator app codes protect sign-in and sensitive changes." />

@@ -68,7 +68,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     <div className="space-y-8">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Business Portfolio Office</p>
-        <h1 className="text-4xl font-semibold text-navy-900">{office.selectedBusiness ? office.selectedBusiness.name : "Portfolio"}</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">{office.selectedBusiness ? office.selectedBusiness.name : "Portfolio"}</h1>
         <p className="mt-1 text-sm text-muted">
           {office.selectedBusiness ? "Filtered to one business. Switch to All businesses for the consolidated view." : `${visible.length} businesses you can see in ${office.org.name}.`}
         </p>

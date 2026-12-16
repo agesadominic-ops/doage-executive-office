@@ -63,7 +63,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
     <div className="space-y-8">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Knowledge Centre</p>
-        <h1 className="text-4xl font-semibold text-navy-900">Documents and institutional memory</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Documents and institutional memory</h1>
         <p className="mt-1 text-sm text-muted">
           {office.selectedBusiness ? `Showing ${office.selectedBusiness.name}.` : "Across every business you can see."} Files are private to your organisation and follow each business&apos;s access rules.
         </p>
@@ -107,7 +107,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
                         <span>{formatDateTime(d.created_at, tz)}</span>
                         {businessName(d.business_id) ? <Badge>{businessName(d.business_id)}</Badge> : <Badge>Organisation</Badge>}
                         {d.visibility === "private" ? <span className="inline-flex items-center gap-1"><Lock size={12} /> Only you</span> : null}
-                        {d.summary ? <Badge tone="gold">Summarised by Claude</Badge> : null}
+                        {d.summary ? <Badge tone="gold">AI summary</Badge> : null}
                         {d.tags.map((t) => <span key={t}>#{t}</span>)}
                       </p>
                     </div>
@@ -127,7 +127,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
 
       {tab !== "documents" && (items.length > 0 || !q) ? (
         <Card>
-          <CardHeader title="Knowledge" description="Facts, terms, decisions and how-tos worth remembering. Claude adds what it learns from your mail." />
+          <CardHeader title="Knowledge" description="Facts, terms, decisions and how-tos worth remembering. Your Executive Assistant adds what it learns from your mail." />
           <CardBody>
             {items.length === 0 ? <EmptyState title="No knowledge recorded yet" /> : (
               <ul className="grid gap-3 md:grid-cols-2">
@@ -143,7 +143,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
                           <p className="mt-1 line-clamp-4 whitespace-pre-line text-sm text-muted">{k.body}</p>
                           <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
                             {businessName(k.business_id) ? <Badge>{businessName(k.business_id)}</Badge> : <Badge>Organisation</Badge>}
-                            {k.author_type === "ai" ? <Badge tone="gold">From Claude</Badge> : null}
+                            {k.author_type === "ai" ? <Badge tone="gold">From your assistant</Badge> : null}
                             {k.visibility === "private" ? <span className="inline-flex items-center gap-1"><Lock size={12} /> Only you</span> : null}
                             {k.tags.map((t) => <span key={t}>#{t}</span>)}
                             <span>Updated {formatDateTime(k.updated_at, tz)}</span>

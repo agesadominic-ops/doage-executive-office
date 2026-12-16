@@ -32,7 +32,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Live management agenda</p>
-          <h1 className="text-4xl font-semibold text-navy-900">Agenda</h1>
+          <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Agenda</h1>
           <p className="mt-1 text-sm text-muted">Every agreed action has an owner and a deadline. Items missing either are flagged.</p>
         </div>
         <a href={showDone ? "/agenda" : "/agenda?show=all"} className="text-sm text-navy-900 underline">{showDone ? "Hide completed" : "Show completed"}</a>
