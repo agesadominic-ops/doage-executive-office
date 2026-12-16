@@ -1,4 +1,4 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
@@ -25,6 +25,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       { href: "/agenda", label: "Agenda", icon: <ClipboardList size={i} /> },
       { href: "/matters", label: "Pending matters", icon: <Inbox size={i} />, badge: repliesOwed },
       { href: "/mail", label: "Mail", icon: <Mail size={i} /> },
+      { href: "/meetings", label: "Meetings", icon: <Mic size={i} /> },
       { href: "/booking", label: "Booking", icon: <CalendarClock size={i} /> },
     ] },
     { title: "Business Portfolio Office", links: [
@@ -55,6 +56,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           <NavLink href="/agenda"><ClipboardList size={16} /> Agenda</NavLink>
           <NavLink href="/matters"><Inbox size={16} /> <span className="flex-1">Pending matters</span>{repliesOwed ? <span className="rounded-full bg-gold-500 px-2 text-[11px] font-semibold leading-5 text-navy-950">{repliesOwed}</span> : null}</NavLink>
           <NavLink href="/mail"><Mail size={16} /> Mail</NavLink>
+          <NavLink href="/meetings"><Mic size={16} /> Meetings</NavLink>
           <NavLink href="/booking"><CalendarClock size={16} /> Booking</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business Portfolio Office</p>
           <NavLink href="/portfolio"><Briefcase size={16} /> Portfolio</NavLink>
