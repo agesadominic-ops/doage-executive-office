@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { done, explain, fail, str } from "@/lib/actions";
 import { requireOffice } from "@/lib/context";
+import { env } from "@/lib/env";
 
 const BACK = "/settings/calendars";
 
@@ -40,4 +42,14 @@ export async function syncCalendars() {
   if (error) fail(BACK, friendly(error));
   revalidatePath(BACK);
   done(BACK, "Reading your calendars now. Refresh in a minute to see the result.");
+}
+
+/** Starts a Google or Microsoft sign-in. The calendar-oauth Edge Function takes it from here and sends the person back. */
+export async function connectCalendar(form: FormData) {
+  const office = await requireOffice();
+  const provider = z.enum(["google", "microsoft"]).safeParse(str(form, "provider"));
+  if (!provider.success) fail(BACK, "Choose Google or Microsoft.");
+  const { data, error } = await office.supabase.rpc("start_calendar_connection", { p_org: office.org.id, p_provider: provider.data });
+  if (error || typeof data !== "string") fail(BACK, friendly(error));
+  redirect(`${env().NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "")}/functions/v1/calendar-oauth/start?state=${encodeURIComponent(data)}`);
 }

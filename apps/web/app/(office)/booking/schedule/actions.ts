@@ -23,6 +23,7 @@ export async function scheduleMeeting(form: FormData) {
   const minutes = Number(str(form, "minutes"));
   const { guests, invalid } = parseGuests(str(form, "guests"));
   const business = z.string().uuid().safeParse(str(form, "business_id"));
+  const via = z.enum(["email", "google", "microsoft"]).catch("email").parse(str(form, "send_via") || "email");
 
   if (title.length < 2) fail(BACK, "Give the meeting a title.");
   if (!LOCAL.test(when)) fail(BACK, "Choose a date and time.");
@@ -51,11 +52,14 @@ export async function scheduleMeeting(form: FormData) {
     p_agenda: optional(form, "agenda"),
     p_business: business.success ? business.data : null,
     p_timezone: "Africa/Nairobi",
+    p_send_via: via,
   });
   if (error) fail(BACK, friendly(error));
   revalidatePath(BACK);
   const who = guests.length === 1 ? guests[0]!.email : `${guests.length} people`;
-  done(BACK, `Meeting scheduled. An invite with a calendar file is on its way to ${who}.`);
+  if (via === "email") done(BACK, `Meeting scheduled. An invite with a calendar file is on its way to ${who}.`);
+  const app = via === "google" ? "Google Calendar" : "Outlook";
+  done(BACK, `Meeting scheduled. ${app} is sending the invite to ${who} within a minute${optional(form, "location") ? "" : ", with a video link"}. Refresh to see it.`);
 }
 
 export async function cancelScheduledMeeting(form: FormData) {
