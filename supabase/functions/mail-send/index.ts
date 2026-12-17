@@ -166,13 +166,15 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
       const tasks = (p.tasks ?? []) as Item[];
       const kpis = (p.kpis ?? []) as Item[];
       const waiting = (p.waiting ?? []) as Item[];
+      const followups = (p.followups ?? []) as Item[];
       const section = (title: string, body: string) => `<strong style="color:#0E1A2B">${title}</strong><br>${body}`;
-      subject = `Your day: ${[meetings.length ? `${meetings.length} meeting${meetings.length > 1 ? "s" : ""}` : "", tasks.length ? `${tasks.length} task${tasks.length > 1 ? "s" : ""} due` : "", waiting.length ? "items waiting" : ""].filter(Boolean).join(", ") || "your briefing"}`;
+      subject = `Your day: ${[meetings.length ? `${meetings.length} meeting${meetings.length > 1 ? "s" : ""}` : "", tasks.length ? `${tasks.length} task${tasks.length > 1 ? "s" : ""} due` : "", followups.length ? `${followups.length} follow-up${followups.length > 1 ? "s" : ""}` : "", waiting.length ? "items waiting" : ""].filter(Boolean).join(", ") || "your briefing"}`;
       html = layout(org, [
         `Good morning ${esc(p.name)}, here is ${esc(p.date)}.`,
         meetings.length ? section("Meetings today", list(meetings, (m) => `${esc(m.time)} ${esc(m.title)}${m.with ? ` with ${esc(m.with)}` : ""}${m.pending ? " (waiting for you to confirm)" : ""}`)) : "",
         tasks.length ? section("Tasks due", list(tasks, (t) => `${esc(t.title)}${t.overdue ? ` <span style="color:#A23B2A">(overdue since ${esc(day(t.due))})</span>` : " (due today)"}`)) : "",
         kpis.length ? section("Targets needing attention", list(kpis, (k) => `${esc(k.name)}: ${k.status === "off_track" ? '<span style="color:#A23B2A">off track</span>' : '<span style="color:#9A6B12">at risk</span>'}`)) : "",
+        followups.length ? section("Deals to follow up", list(followups, (f) => `${esc(f.title)}: ${esc(f.step || "follow up")}${f.overdue ? ` <span style="color:#A23B2A">(since ${esc(day(f.on))})</span>` : ""}`)) : "",
         waiting.length ? section("Waiting for you", list(waiting, (w) => `<a href="${esc(`${APP_URL}${w.url}`)}" style="color:#0E1A2B">${esc(w.label)}: ${esc(w.count)}</a>`)) : "",
       ].filter(Boolean), { href: `${APP_URL}/today`, label: "Open my day" },
         "You get this at 7 AM on days with something to report. Turn it off in Settings > Security and email.");
