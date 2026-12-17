@@ -1,4 +1,4 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2, ShieldCheck, Plane } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2, ShieldCheck, Plane, Handshake } from "lucide-react";
 import Link from "next/link";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
@@ -57,6 +57,7 @@ export default async function OfficeLayout({ children }: { children: React.React
     { title: "Business", links: [
       { href: "/strategy", label: "Strategy and KPIs", icon: <Target size={i} /> },
       { href: "/portfolio", label: "Portfolio", icon: <Briefcase size={i} /> },
+      { href: "/pipeline", label: "Sales pipeline", icon: <Handshake size={i} /> },
       { href: "/projects", label: "Projects", icon: <FolderKanban size={i} /> },
       { href: "/requests", label: "Leave and expenses", icon: <Plane size={i} />, badge: pendingRequests },
       { href: "/knowledge", label: "Documents", icon: <Library size={i} /> },
