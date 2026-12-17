@@ -118,4 +118,15 @@ describe("annual strategy", () => {
     const r = await pool.query("select user_id from public.notifications where org_id = $1 and title = 'Add last month''s figure: Prova sales'", [org]);
     expect(r.rows.map((x) => x.user_id)).toEqual([staff.userId]);
   });
+
+  it("alerts straight away when a new figure changes a KPI's status", async () => {
+    const leads = await asUser(pool, exco, async (c) => (await c.query(
+      "insert into public.strategy_kpis (org_id, plan_id, objective_id, name, aggregation, annual_target, owner_membership_id, created_by) values ($1, $2, $3, 'Daily leads', 'sum', 1200, $4, $5) returning id",
+      [org, plan, excoGoal, staffMs, exco.userId])).rows[0].id);
+    await asUser(pool, staff, (c) => c.query(
+      "insert into public.strategy_kpi_entries (org_id, kpi_id, entry_date, value, entered_by) values ($1, $2, '2026-01-15', 0, $3)", [org, leads, staff.userId]));
+    expect((await pool.query("select status from public.strategy_kpis where id = $1", [leads])).rows[0].status).toBe("off_track");
+    const notes = await pool.query("select user_id from public.notifications where org_id = $1 and title = 'Behind target: Daily leads'", [org]);
+    expect(notes.rows.map((n) => n.user_id).sort()).toEqual([ceo.userId, exco.userId, staff.userId].sort());
+  });
 });

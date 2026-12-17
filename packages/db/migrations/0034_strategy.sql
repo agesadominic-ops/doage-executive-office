@@ -254,37 +254,48 @@ alter table public.notifications drop constraint notifications_kind_check;
 alter table public.notifications add constraint notifications_kind_check
   check (kind in ('matter', 'mail', 'task', 'issue', 'booking', 'decision', 'agent', 'meeting', 'strategy'));
 
--- Runs daily. Updates each KPI's status and tells its owner, its goal's owner and the plan's author when it
--- slips or recovers; early in a month it reminds owners who have not entered last month's figure.
+-- Sets a KPI's status and, when it slips or recovers, tells its owner, its goal's owner and the plan's author.
+create or replace function app.strategy_set_status(p_kpi uuid, p_status text, p_ratio numeric) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare r record; v_label text;
+begin
+  select k.id, k.org_id, k.name, k.status as old_status, k.owner_membership_id, o.owner_membership_id as objective_owner,
+    p.created_by, p.id as plan_id
+  into r from public.strategy_kpis k
+  join public.strategy_objectives o on o.id = k.objective_id
+  join public.strategy_plans p on p.id = k.plan_id
+  where k.id = p_kpi;
+  if not found or r.old_status is not distinct from p_status then return false; end if;
+  update public.strategy_kpis set status = p_status, status_at = now() where id = p_kpi;
+  v_label := case p_status
+    when 'off_track' then 'Behind target: '
+    when 'at_risk' then 'Slipping: '
+    when 'on_track' then case when r.old_status in ('at_risk', 'off_track') then 'Back on track: ' end end;
+  if v_label is not null then
+    perform app.notify(r.org_id, u, 'strategy', v_label || r.name,
+      'At ' || round(coalesce(p_ratio, 0) * 100) || '% of the target for the year so far.', '/strategy/' || r.plan_id)
+    from unnest(array_remove(array[app.member_user(r.owner_membership_id), app.member_user(r.objective_owner), r.created_by], null)) u
+    group by u;
+  end if;
+  return true;
+end $$;
+
+-- Runs daily. Brings every KPI's status up to date (alerting on changes); early in a month it reminds
+-- owners who have not entered last month's figure.
 create or replace function app.strategy_check(p_as_of date default current_date) returns integer
 language plpgsql security definer set search_path = '' as $$
-declare r record; v_n integer := 0; v_label text; v_users uuid[];
+declare r record; v_n integer := 0;
 begin
   for r in
-    select k.id, k.org_id, k.name, k.status as old_status, k.owner_membership_id, o.owner_membership_id as objective_owner,
-      p.created_by, p.id as plan_id, pr.status, pr.ratio
+    select k.id, k.org_id, k.name, k.owner_membership_id, p.id as plan_id, pr.status, pr.ratio
     from public.strategy_plans p
     join public.strategy_kpis k on k.plan_id = p.id
-    join public.strategy_objectives o on o.id = k.objective_id
     cross join lateral public.strategy_kpi_progress(p.id, p_as_of) pr
     where p.status = 'active' and p.year = extract(year from p_as_of) and pr.kpi_id = k.id
   loop
-    v_users := array_remove(array[app.member_user(r.owner_membership_id), app.member_user(r.objective_owner), r.created_by], null);
-    if r.status is distinct from r.old_status then
-      update public.strategy_kpis set status = r.status, status_at = now() where id = r.id;
-      v_n := v_n + 1;
-      v_label := case r.status
-        when 'off_track' then 'Behind target: '
-        when 'at_risk' then 'Slipping: '
-        when 'on_track' then case when r.old_status in ('at_risk', 'off_track') then 'Back on track: ' end end;
-      if v_label is not null then
-        perform app.notify(r.org_id, u, 'strategy', v_label || r.name,
-          'At ' || round(coalesce(r.ratio, 0) * 100) || '% of the target for the year so far.', '/strategy/' || r.plan_id)
-        from unnest(v_users) u group by u;
-      end if;
-    end if;
+    if app.strategy_set_status(r.id, r.status, r.ratio) then v_n := v_n + 1; end if;
     -- Days 1 to 3: a reminder for KPIs with nothing entered for last month.
-    if extract(day from p_as_of) <= 3 and extract(month from p_as_of) > 1 and not exists (
+    if extract(day from p_as_of) <= 3 and extract(month from p_as_of) > 1 and r.owner_membership_id is not null and not exists (
         select 1 from public.strategy_kpi_entries e where e.kpi_id = r.id
           and e.entry_date >= date_trunc('month', p_as_of) - interval '1 month' and e.entry_date < date_trunc('month', p_as_of)) then
       perform app.notify(r.org_id, app.member_user(r.owner_membership_id), 'strategy', 'Add last month''s figure: ' || r.name,
@@ -294,22 +305,20 @@ begin
   return v_n;
 end $$;
 
--- After each new figure, recheck that KPI's plan straight away so the status is current.
+-- After each new or removed figure, recheck that KPI straight away so its status (and any alert) is current.
 create or replace function app.strategy_entry_changed() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_kpi uuid := coalesce(new.kpi_id, old.kpi_id); r record;
 begin
-  select pr.status into r from public.strategy_kpis k
+  select pr.status, pr.ratio into r from public.strategy_kpis k
     cross join lateral public.strategy_kpi_progress(k.plan_id, current_date) pr where k.id = v_kpi and pr.kpi_id = v_kpi;
-  if found then
-    update public.strategy_kpis set status = r.status, status_at = now() where id = v_kpi and status is distinct from r.status;
-  end if;
+  if found then perform app.strategy_set_status(v_kpi, r.status, r.ratio); end if;
   return null;
 end $$;
 create trigger strategy_kpi_entries_changed after insert or delete on public.strategy_kpi_entries
   for each row execute function app.strategy_entry_changed();
 
-revoke all on function app.strategy_check(date), app.strategy_entry_changed(), app.strategy_manager(uuid), app.can_see_plan(uuid),
+revoke all on function app.strategy_check(date), app.strategy_entry_changed(), app.strategy_set_status(uuid, text, numeric), app.strategy_manager(uuid), app.can_see_plan(uuid),
   app.can_edit_objective(uuid), app.can_enter_kpi(uuid) from public, anon;
 grant execute on function app.strategy_manager(uuid), app.can_see_plan(uuid), app.can_edit_objective(uuid), app.can_enter_kpi(uuid) to authenticated;
 
