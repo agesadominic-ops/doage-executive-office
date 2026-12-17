@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { AskCommittee } from "@/components/office/ask-committee";
-import { requireOffice } from "@/lib/context";
+import { requireFeature, requireOffice } from "@/lib/context";
 import { DECISION_STATUSES, nextReview, type DecisionOption, type DecisionStatus } from "@/lib/decisions";
 import { formatDate } from "@/lib/utils";
 import { askCommittee } from "./actions";
@@ -22,6 +22,7 @@ const TABS = [
 export default async function DecisionsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   const office = await requireOffice();
+  requireFeature(office, "committee");
   const tab = TABS.find((t) => t[0] === query.tab) ?? TABS[0];
   let q = office.supabase
     .from("decisions")

@@ -51,10 +51,10 @@ export default async function OfficeLayout({ children }: { children: React.React
       ...office.businesses.map((b) => ({ href: `/businesses/${b.slug}`, label: b.name, icon: <span className="block size-[18px]" /> })),
     ] },
     { title: "AI Executive Committee", links: [
-      { href: "/agents", label: "AI management team", icon: <Bot size={i} /> },
-      { href: "/decisions", label: "Decision Room", icon: <Gavel size={i} /> },
+      ...(office.has("agents") ? [{ href: "/agents", label: "AI management team", icon: <Bot size={i} /> }] : []),
+      ...(office.has("committee") ? [{ href: "/decisions", label: "Decision Room", icon: <Gavel size={i} /> }] : []),
     ] },
-    { title: "Business intelligence", links: [{ href: "/radar", label: "Opportunity Radar", icon: <Radar size={i} /> }] },
+    { title: "Business intelligence", links: office.has("radar") ? [{ href: "/radar", label: "Opportunity Radar", icon: <Radar size={i} /> }] : [] },
     { title: "Knowledge Centre", links: [{ href: "/knowledge", label: "Documents and knowledge", icon: <Library size={i} /> }] },
     { title: "Administration", links: [
       ...(office.can("members.manage") ? [{ href: "/settings/team", label: "Team and access", icon: <Users size={i} /> }] : []),
@@ -64,7 +64,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       { href: "/settings/security", label: "Security", icon: <KeyRound size={i} /> },
       ...(office.can("audit.read") ? [{ href: "/settings/audit", label: "Audit log", icon: <ScrollText size={i} /> }] : []),
     ] },
-  ];
+  ].filter((section) => section.links.length > 0);
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
@@ -87,11 +87,17 @@ export default async function OfficeLayout({ children }: { children: React.React
           {office.businesses.map((b) => (
             <NavLink key={b.id} href={`/businesses/${b.slug}`}><span className="ml-7 truncate">{b.name}</span></NavLink>
           ))}
-          <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">AI Executive Committee</p>
-          <NavLink href="/agents"><Bot size={16} /> AI management team</NavLink>
-          <NavLink href="/decisions"><Gavel size={16} /> Decision Room</NavLink>
-          <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business intelligence</p>
-          <NavLink href="/radar"><Radar size={16} /> Opportunity Radar</NavLink>
+          {office.has("agents") || office.has("committee") ? (
+            <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">AI Executive Committee</p>
+          ) : null}
+          {office.has("agents") ? <NavLink href="/agents"><Bot size={16} /> AI management team</NavLink> : null}
+          {office.has("committee") ? <NavLink href="/decisions"><Gavel size={16} /> Decision Room</NavLink> : null}
+          {office.has("radar") ? (
+            <>
+              <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business intelligence</p>
+              <NavLink href="/radar"><Radar size={16} /> Opportunity Radar</NavLink>
+            </>
+          ) : null}
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Knowledge Centre</p>
           <NavLink href="/knowledge"><Library size={16} /> Documents and knowledge</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Administration</p>

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { addMember, asUser, connect, createOrg, createUser, probe, type Session } from "./helpers";
+import { addMember, asUser, connect, createOrg, createUser, grantFeature, probe, type Session } from "./helpers";
 
 let pool: pg.Pool;
 let owner: Session, member: Session, admin: Session, outsider: Session;
@@ -28,6 +28,7 @@ beforeAll(async () => {
   await addMember(pool, org, member, "member");
   await addMember(pool, org, admin, "admin");
   await createOrg(pool, outsider, "decisions-other");
+  for (const s of [member, admin]) await grantFeature(pool, org, s, "committee");
   memberMembership = (await pool.query("select id from public.memberships where org_id = $1 and user_id = $2", [org, member.userId])).rows[0].id;
 });
 

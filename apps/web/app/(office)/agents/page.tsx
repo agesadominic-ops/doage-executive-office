@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { requireOffice } from "@/lib/context";
+import { requireFeature, requireOffice } from "@/lib/context";
 import { AGENT_TASK_STATUSES, nextReview, type AgentTaskStatus } from "@/lib/agents";
 import { formatDateTime } from "@/lib/utils";
 import { giveAgentTask } from "./actions";
@@ -15,6 +15,7 @@ type Task = { id: string; agent_key: string; title: string; status: AgentTaskSta
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   const office = await requireOffice();
+  requireFeature(office, "agents");
   const tz = office.profile.timezone;
   const [{ data: agents }, { data: tasks }] = await Promise.all([
     office.supabase.from("agents").select("key, name, mandate, enabled").eq("org_id", office.org.id).order("created_at").returns<Agent[]>(),

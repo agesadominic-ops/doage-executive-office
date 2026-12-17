@@ -116,8 +116,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           { href: "/tasks", label: "Delegate a task", icon: <Send size={16} /> },
           { href: "/meetings/record", label: "Record a meeting", icon: <Mic size={16} /> },
           { href: "/booking/schedule", label: "Schedule a meeting", icon: <CalendarPlus size={16} /> },
-          { href: "/decisions", label: "Something on my mind", icon: <Gavel size={16} /> },
-          { href: "/agents", label: "Ask a director", icon: <Bot size={16} /> },
+          ...(office.has("committee") ? [{ href: "/decisions", label: "Something on my mind", icon: <Gavel size={16} /> }] : []),
+          ...(office.has("agents") ? [{ href: "/agents", label: "Ask a director", icon: <Bot size={16} /> }] : []),
           { href: "/knowledge", label: "Upload a document", icon: <Upload size={16} /> },
         ].map((a) => (
           <Link key={a.href} href={a.href}

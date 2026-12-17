@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assignableRoles, BUSINESS_GRANT_PERMISSIONS, isRoleKey } from "@doage/core";
 import { done, explain, fail, str } from "@/lib/actions";
-import { requireOffice, requirePermission, requireRecentMfa } from "@/lib/context";
+import { FEATURES, requireOffice, requirePermission, requireRecentMfa } from "@/lib/context";
 
 const BACK = "/settings/team";
 
@@ -109,4 +109,17 @@ export async function setBusinessAccess(form: FormData) {
   if (error) fail(BACK, explain(error));
   revalidatePath(BACK);
   done(BACK, "Business access updated.");
+}
+
+export async function setMemberFeature(form: FormData) {
+  const office = await manager();
+  const membershipId = str(form, "membership_id");
+  const feature = str(form, "feature");
+  if (!FEATURES.some((f) => f.key === feature)) fail(BACK, "That feature was not found.");
+  const on = str(form, "on") === "1";
+  const { error } = await office.supabase.rpc("set_member_feature", { p_membership: membershipId, p_feature: feature, p_on: on });
+  if (error) fail(BACK, explain(error));
+  revalidatePath(BACK);
+  const label = FEATURES.find((f) => f.key === feature)?.label ?? "That feature";
+  done(BACK, on ? `${label} is now shared with them.` : `${label} is now hidden from them.`);
 }

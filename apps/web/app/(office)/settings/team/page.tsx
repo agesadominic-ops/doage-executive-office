@@ -2,10 +2,10 @@ import { assignableRoles, ROLES, type RoleKey } from "@doage/core";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { requireOffice, requirePermission } from "@/lib/context";
+import { FEATURES, requireOffice, requirePermission } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { formatDateTime } from "@/lib/utils";
-import { changeRole, inviteMember, removeMember, revokeInvitation, setBusinessAccess, setMemberStatus } from "./actions";
+import { changeRole, inviteMember, removeMember, revokeInvitation, setBusinessAccess, setMemberFeature, setMemberStatus } from "./actions";
 
 export const metadata = { title: "Team and access" };
 
@@ -16,12 +16,14 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const office = await requireOffice();
   requirePermission(office, "members.manage", "/today");
   const db = office.supabase;
-  const [people, { data: invitations }, { data: bizMembers }, { data: grants }] = await Promise.all([
+  const [people, { data: invitations }, { data: bizMembers }, { data: grants }, { data: featureRows }] = await Promise.all([
     listPeople(office),
     db.from("invitations").select("id, email, created_at, expires_at, accepted_at, revoked_at, delivery_status, delivery_error, roles(key)").eq("org_id", office.org.id).order("created_at", { ascending: false }).limit(50).returns<Invitation[]>(),
     db.from("business_members").select("business_id, membership_id").eq("org_id", office.org.id),
     db.from("access_grants").select("grantee_membership_id, resource_id, permissions").eq("org_id", office.org.id).eq("resource_type", "business"),
+    db.from("member_features").select("membership_id, feature").eq("org_id", office.org.id),
   ]);
+  const hasFeature = (membershipId: string, feature: string) => (featureRows ?? []).some((f) => f.membership_id === membershipId && f.feature === feature);
   const roles = assignableRoles(office.membership.role);
 
   const accessLevel = (membershipId: string, businessId: string) => {
@@ -104,6 +106,29 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                           </span>
                         </form>
                       ))}
+                    </div>
+                  </div>
+                ) : null}
+                {!self && !(ROLES[roleKey]?.permissions.includes("decisions.approve") || roleKey === "owner") ? (
+                  <div className="mt-4 border-t border-line pt-3">
+                    <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Private features</p>
+                    <p className="mb-2 text-xs text-muted">Hidden from this person unless you switch them on.</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {FEATURES.map((f) => {
+                        const on = hasFeature(p.membershipId, f.key);
+                        return (
+                          <form key={f.key} action={setMemberFeature} className="flex items-center justify-between gap-2 text-sm">
+                            <input type="hidden" name="membership_id" value={p.membershipId} />
+                            <input type="hidden" name="feature" value={f.key} />
+                            <input type="hidden" name="on" value={on ? "0" : "1"} />
+                            <span className="truncate">{f.label}</span>
+                            <button type="submit" aria-pressed={on}
+                              className={on ? "h-10 sm:h-8 rounded-md bg-navy-900 px-3 text-xs font-medium text-ivory-50" : "h-10 sm:h-8 rounded-md border border-line px-3 text-xs hover:bg-navy-50"}>
+                              {on ? "Shared" : "Share"}
+                            </button>
+                          </form>
+                        );
+                      })}
                     </div>
                   </div>
                 ) : null}

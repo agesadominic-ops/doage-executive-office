@@ -6,6 +6,15 @@ import { isRoleKey, ROLES, type Permission, type RoleKey } from "@doage/core";
 import { createClient } from "@/lib/supabase/server";
 
 export const ORG_COOKIE = "doage_org";
+
+/** Private features, hidden from invited people unless they are given access (migration 0033). */
+export const FEATURES = [
+  { key: "committee", label: "AI Executive Committee and Decision Room" },
+  { key: "agents", label: "AI management team" },
+  { key: "radar", label: "Opportunity Radar" },
+  { key: "financials", label: "Business financials" },
+] as const;
+export type Feature = (typeof FEATURES)[number]["key"];
 export const BUSINESS_COOKIE = "doage_business";
 
 export type Business = { id: string; name: string; slug: string; sector: string | null; status: string; focus_areas: string[]; settings?: { logo_url?: string | null } | null };
@@ -75,10 +84,11 @@ export const requireOffice = cache(async () => {
     redirect(session.hasMfaFactor ? "/mfa" : "/mfa?enrol=1");
   }
 
-  const [{ data: org, error: orgError }, { data: businesses, error: bizError }, { data: profile }] = await Promise.all([
+  const [{ data: org, error: orgError }, { data: businesses, error: bizError }, { data: profile }, { data: featureRows }] = await Promise.all([
     supabase.from("organisations").select("id, name, slug, data_region, branding, settings, plan_id").eq("id", membership.org_id).single<Organisation>(),
     supabase.from("businesses").select("id, name, slug, sector, status, focus_areas, settings").eq("org_id", membership.org_id).neq("status", "archived").order("name").returns<Business[]>(),
     supabase.from("profiles").select("full_name, timezone").eq("id", user.id).single<{ full_name: string | null; timezone: string }>(),
+    supabase.from("member_features").select("feature").eq("membership_id", membership.id).returns<{ feature: Feature }[]>(),
   ]);
   if (orgError || !org) throw new Error(`Could not load organisation: ${orgError?.message ?? "not found"}`);
   if (bizError) throw new Error(`Could not load businesses: ${bizError.message}`);
@@ -86,6 +96,9 @@ export const requireOffice = cache(async () => {
   const selectedSlug = store.get(BUSINESS_COOKIE)?.value;
   const selectedBusiness = (businesses ?? []).find((b) => b.slug === selectedSlug) ?? null;
   const permissions = new Set<Permission>(ROLES[roleKey].permissions);
+  // Owners and executives always have the private features; others only what they were given.
+  const allFeatures = permissions.has("org.owner") || permissions.has("decisions.approve");
+  const features = new Set<Feature>(allFeatures ? FEATURES.map((f) => f.key) : (featureRows ?? []).map((r) => r.feature));
 
   return {
     ...session,
@@ -97,6 +110,7 @@ export const requireOffice = cache(async () => {
     profile: { fullName: profile?.full_name || user.email, timezone: profile?.timezone || org.settings.timezone || "Africa/Nairobi" },
     permissions,
     can: (p: Permission) => permissions.has(p),
+    has: (f: Feature) => features.has(f),
     businesses: businesses ?? [],
     selectedBusiness,
   };
@@ -113,6 +127,10 @@ export function isMfaFresh(office: Office, minutes = 10) {
 export async function requireRecentMfa(office: Office, returnTo: string, minutes = 10) {
   const fresh = office.lastMfaAt !== null && Date.now() / 1000 - office.lastMfaAt < minutes * 60;
   if (!fresh) redirect(`/mfa?stepup=1&next=${encodeURIComponent(returnTo)}`);
+}
+
+export function requireFeature(office: Office, feature: Feature) {
+  if (!office.has(feature)) redirect(`/today?error=${encodeURIComponent("That part of the office has not been shared with you.")}`);
 }
 
 export function requirePermission(office: Office, permission: Permission, returnTo = "/today") {
