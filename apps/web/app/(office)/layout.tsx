@@ -1,10 +1,11 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
 import { MobileNav, type MobileSection } from "@/components/office/mobile-nav";
 import { requireOffice } from "@/lib/context";
 import { ROLES } from "@doage/core";
+import { isLogoUrl } from "@/lib/logos";
 import { signOut } from "../(auth)/login/actions";
 import { selectBusiness, selectOrganisation } from "./actions";
 
@@ -30,6 +31,7 @@ export default async function OfficeLayout({ children }: { children: React.React
     ] },
     { title: "Business Portfolio Office", links: [
       { href: "/portfolio", label: "Portfolio", icon: <Briefcase size={i} /> },
+      { href: "/projects", label: "Projects and issues", icon: <FolderKanban size={i} /> },
       ...office.businesses.map((b) => ({ href: `/businesses/${b.slug}`, label: b.name, icon: <span className="block size-[18px]" /> })),
     ] },
     { title: "AI Executive Committee", links: [{ href: "/decisions", label: "Decision Room", icon: <Gavel size={i} /> }] },
@@ -61,6 +63,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           <NavLink href="/booking"><CalendarClock size={16} /> Booking</NavLink>
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business Portfolio Office</p>
           <NavLink href="/portfolio"><Briefcase size={16} /> Portfolio</NavLink>
+          <NavLink href="/projects"><FolderKanban size={16} /> Projects and issues</NavLink>
           {office.businesses.map((b) => (
             <NavLink key={b.id} href={`/businesses/${b.slug}`}><span className="ml-7 truncate">{b.name}</span></NavLink>
           ))}
@@ -79,6 +82,12 @@ export default async function OfficeLayout({ children }: { children: React.React
           {office.can("audit.read") ? <NavLink href="/settings/audit"><ScrollText size={16} /> Audit log</NavLink> : null}
         </nav>
         <div className="mt-6 border-t border-navy-800 px-3 pt-4">
+          {isLogoUrl(office.org.branding?.logo_url) ? (
+            <div className="mb-3 inline-flex rounded-md bg-white p-1.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={office.org.branding.logo_url} alt={office.org.name} className="h-8 w-auto max-w-[180px] object-contain" />
+            </div>
+          ) : null}
           <p className="truncate text-sm text-ivory-100">{office.profile.fullName}</p>
           <p className="truncate text-xs text-muted-dark">{ROLES[office.membership.role].name} · {office.org.name}</p>
           {office.organisations.length > 1 ? (

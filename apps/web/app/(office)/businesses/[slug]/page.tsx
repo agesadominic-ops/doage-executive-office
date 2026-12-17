@@ -14,7 +14,9 @@ import { cn, formatDate, formatMoney } from "@/lib/utils";
 import { listPeople } from "@/lib/people";
 import { setMatterStatus } from "../../matters/actions";
 import { setCommitmentStatus } from "../../office/actions";
-import { addKpiValue, addRecord, changeState, deleteRecord } from "./actions";
+import { LogoForm } from "@/components/office/logo-form";
+import { isLogoUrl } from "@/lib/logos";
+import { addKpiValue, addRecord, changeState, deleteRecord, removeBusinessLogo, uploadBusinessLogo } from "./actions";
 
 type Params = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -36,10 +38,16 @@ export default async function BusinessPage({ params, searchParams }: Params) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="flex items-center gap-4">
+          {isLogoUrl(business.settings?.logo_url) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={business.settings.logo_url} alt="" className="h-14 w-auto max-w-[140px] rounded-md object-contain" />
+          ) : null}
+          <div>
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Business Portfolio Office</p>
           <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">{business.name}</h1>
           {business.sector ? <p className="mt-1 text-sm text-muted">{business.sector}</p> : null}
+          </div>
         </div>
         {!canEdit ? <Badge tone="gold">Read-only access</Badge> : null}
       </div>
@@ -61,7 +69,15 @@ export default async function BusinessPage({ params, searchParams }: Params) {
       </nav>
 
       {tab === "overview" ? (
-        <Overview businessId={business.id} focusAreas={business.focus_areas} slug={slug} />
+        <>
+          <Overview businessId={business.id} focusAreas={business.focus_areas} slug={slug} />
+          {canEdit ? (
+            <Card>
+              <CardHeader title="Logo" description="Shown on this business's page, its booking pages and emails about its projects." />
+              <CardBody><LogoForm label={business.name} current={business.settings?.logo_url} upload={uploadBusinessLogo} remove={removeBusinessLogo} hidden={{ business: business.slug }} /></CardBody>
+            </Card>
+          ) : null}
+        </>
       ) : (
         <EntitySection spec={ENTITIES[tab] as EntitySpec} businessId={business.id} slug={slug} canEdit={Boolean(canEdit)} />
       )}

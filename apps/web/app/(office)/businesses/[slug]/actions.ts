@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { done, explain, fail, str } from "@/lib/actions";
 import { requireOffice } from "@/lib/context";
+import { storeLogo } from "@/lib/logo-upload";
 import { ENTITIES, formValues, isEntityKey, schemaFor, type EntitySpec } from "@/lib/portfolio";
 
 async function scope(form: FormData) {
@@ -73,4 +74,28 @@ export async function addKpiValue(form: FormData) {
   if (error) fail(back, explain(error));
   revalidatePath(`/businesses/${slug}`);
   done(back, "KPI value recorded.");
+}
+
+export async function uploadBusinessLogo(form: FormData) {
+  const office = await requireOffice();
+  const business = office.businesses.find((b) => b.slug === str(form, "business"));
+  if (!business) fail("/portfolio", "That business was not found.");
+  const back = `/businesses/${business.slug}`;
+  const stored = await storeLogo(office, form, { kind: "business", id: business.id });
+  if ("error" in stored) fail(back, stored.error);
+  const { error, count } = await office.supabase.from("businesses").update({ settings: { ...(business.settings ?? {}), logo_url: stored.url } }, { count: "exact" }).eq("id", business.id);
+  if (error || count === 0) fail(back, error ? explain(error) : "You do not have permission to change this logo.");
+  revalidatePath("/", "layout");
+  done(back, "Logo updated.");
+}
+
+export async function removeBusinessLogo(form: FormData) {
+  const office = await requireOffice();
+  const business = office.businesses.find((b) => b.slug === str(form, "business"));
+  if (!business) fail("/portfolio", "That business was not found.");
+  const back = `/businesses/${business.slug}`;
+  const { error, count } = await office.supabase.from("businesses").update({ settings: { ...(business.settings ?? {}), logo_url: null } }, { count: "exact" }).eq("id", business.id);
+  if (error || count === 0) fail(back, error ? explain(error) : "You do not have permission to change this logo.");
+  revalidatePath("/", "layout");
+  done(back, "Logo removed.");
 }

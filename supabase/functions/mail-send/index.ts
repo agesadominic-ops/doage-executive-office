@@ -16,6 +16,8 @@ const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "
 const ROLE_NAMES: Record<string, string> = { owner: "an owner", admin: "an administrator", executive: "an executive", assistant: "an executive assistant", member: "a team member", viewer: "a viewer" };
 
 function when(p: Record<string, unknown>) {
+  // Invitations and issue emails have no meeting time.
+  if (!p.starts_at || !p.ends_at) return "";
   const tz = String(p.timezone || "Africa/Nairobi");
   const start = new Date(String(p.starts_at));
   const end = new Date(String(p.ends_at));
@@ -24,20 +26,26 @@ function when(p: Record<string, unknown>) {
   return `${day}, ${t(start)} to ${t(end)} (${tz.replace(/_/g, " ")})`;
 }
 
+// Only logos from this project's public logo bucket go into email, never an arbitrary address.
+const LOGO_PREFIX = `${(Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "")}/storage/v1/object/public/brand-logos/`;
+let currentLogo: string | null = null;
+const safeLogo = (url: unknown) => (typeof url === "string" && LOGO_PREFIX.length > 40 && url.startsWith(LOGO_PREFIX) ? url : null);
+
 function layout(org: string, paragraphs: string[], button?: { href: string; label: string }, footer?: string) {
   const body = paragraphs.map((p) => `<p style="margin:0 0 14px">${p}</p>`).join("");
   const cta = button ? `<p style="margin:26px 0"><a href="${esc(button.href)}" style="background:#0E1A2B;color:#F4EFE4;padding:12px 20px;border-radius:8px;text-decoration:none">${esc(button.label)}</a></p>` : "";
   return `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#F7F4EC;padding:28px;color:#141C2B;font-size:15px;line-height:1.5">
 <div style="max-width:540px;margin:auto;background:#fff;border:1px solid #DDD8CB;border-radius:12px;padding:30px">
-<p style="font-family:Georgia,serif;font-size:21px;color:#0E1A2B;margin:0 0 18px">${esc(org)}</p>${body}${cta}
+${currentLogo ? `<p style="margin:0 0 14px"><img src="${esc(currentLogo)}" alt="${esc(org)}" style="max-height:56px;max-width:220px"></p>` : ""}<p style="font-family:Georgia,serif;font-size:21px;color:#0E1A2B;margin:0 0 18px">${esc(org)}</p>${body}${cta}
 ${footer ? `<p style="font-size:13px;color:#3C4658;margin:18px 0 0">${footer}</p>` : ""}</div></body></html>`;
 }
 
 const strip = (html: string) => html.replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, "$2: $1").replace(/<br\s*\/?>/g, "\n").replace(/<\/p>/g, "\n\n").replace(/<[^>]+>/g, "")
   .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, "\n\n").trim();
 
-export function render(e: Email, org: string) {
+export function render(e: Email, org: string, orgLogo: string | null = null) {
   const p = e.payload;
+  currentLogo = safeLogo(p.logo_url) ?? safeLogo(orgLogo);
   const manage = p.token ? `${APP_URL}/book/manage/${p.booking_id}?t=${p.token}` : null;
   const meeting = `<strong>${esc(p.meeting)}</strong> with ${esc(p.host_name)}`;
   const at = esc(when(p));
@@ -112,6 +120,18 @@ export function render(e: Email, org: string) {
       subject = `Cancelled by guest: ${p.guest_name}, ${when(p)}`;
       html = layout(org, [`${esc(p.guest_name)} (${esc(p.guest_email)}) cancelled <strong>${esc(p.meeting)}</strong> on ${at}. The time is free again.`]);
       break;
+    case "issue_assigned": {
+      const due = p.due_date ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${p.due_date}T12:00:00Z`)) : "";
+      subject = `Issue for you: ${p.title}${p.project ? ` (${p.project})` : ""}`;
+      html = layout(String(p.business || org), [
+        `Dear ${esc(p.assignee_name || "colleague")},`,
+        `${esc(p.sender_name || org)} has assigned you an issue on the project <strong>${esc(p.project)}</strong>${p.business ? ` for ${esc(p.business)}` : ""}.`,
+        `<strong>${esc(p.title)}</strong>${p.priority && p.priority !== "normal" ? ` · ${esc(String(p.priority).replace(/^./, (c) => c.toUpperCase()))} priority` : ""}${due ? ` · Due ${esc(due)}` : ""}`,
+        p.description ? esc(p.description).replace(/\n/g, "<br>") : "",
+        p.note ? `Note: ${esc(p.note).replace(/\n/g, "<br>")}` : "",
+      ].filter(Boolean), undefined, `To reply, answer this email.`);
+      break;
+    }
     default:
       throw new Error(`Unknown email kind ${e.kind}`);
   }
@@ -127,21 +147,22 @@ async function authorised(req: Request) {
 
 async function run() {
   const emails = await sql<Email[]>`select * from app.claim_outbound_emails(10)`;
-  const transports = new Map<string, { t: ReturnType<typeof nodemailer.createTransport>; from: string; org: string } | null>();
+  const transports = new Map<string, { t: ReturnType<typeof nodemailer.createTransport>; from: string; org: string; logo: string | null } | null>();
   let sent = 0;
   for (const e of emails) {
     try {
       if (!transports.has(e.org_id)) {
         const [s] = await sql<Sender[]>`select * from app.sender_credentials(${e.org_id})`;
+        const [o] = await sql<{ logo: string | null }[]>`select branding ->> 'logo_url' as logo from public.organisations where id = ${e.org_id}`;
         transports.set(e.org_id, s ? {
           t: nodemailer.createTransport({ host: s.smtp_host, port: s.smtp_port, secure: s.smtp_port === 465 || s.smtp_tls,
             auth: { user: s.username, pass: s.password }, connectionTimeout: 15_000, socketTimeout: 30_000 }),
-          from: `"${s.display_name.replace(/"/g, "")}" <${s.email_address}>`, org: s.display_name,
+          from: `"${s.display_name.replace(/"/g, "")}" <${s.email_address}>`, org: s.display_name, logo: o?.logo ?? null,
         } : null);
       }
       const sender = transports.get(e.org_id);
       if (!sender) throw new Error("No sending mailbox chosen yet. Choose one in Mail accounts.");
-      const msg = render(e, sender.org);
+      const msg = render(e, sender.org, sender.logo);
       const ics = calendarFileFor(e.kind, e.payload);
       await sender.t.sendMail({ from: sender.from, to: e.to_address, subject: msg.subject, text: msg.text, html: msg.html,
         ...(ics ? { icalEvent: { method: ics.method, filename: ics.filename, content: ics.content } } : {}) });
