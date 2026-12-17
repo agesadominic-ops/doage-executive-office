@@ -1,4 +1,4 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
@@ -18,12 +18,21 @@ export default async function OfficeLayout({ children }: { children: React.React
     .in("status", ["new", "awaiting_my_response", "overdue"])
     .or("triage.is.null,triage.neq.noise");
   const repliesOwed = owed ?? 0;
+  const { count: mine } = await office.supabase
+    .from("action_items")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", office.org.id)
+    .eq("owner_membership_id", office.membership.id)
+    .neq("created_by", office.user.id)
+    .in("status", ["open", "in_progress", "blocked"]);
+  const myTasks = mine ?? 0;
   const i = 18;
   const sections: MobileSection[] = [
     { title: "Executive Office", links: [
       { href: "/today", label: "Today", icon: <LayoutDashboard size={i} /> },
       { href: "/office", label: "My office", icon: <NotebookPen size={i} /> },
       { href: "/agenda", label: "Agenda", icon: <ClipboardList size={i} /> },
+      { href: "/tasks", label: "Tasks and delegation", icon: <ListChecks size={i} />, badge: myTasks },
       { href: "/matters", label: "Pending matters", icon: <Inbox size={i} />, badge: repliesOwed },
       { href: "/mail", label: "Mail", icon: <Mail size={i} /> },
       { href: "/meetings", label: "Meetings", icon: <Mic size={i} /> },
@@ -57,6 +66,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           <NavLink href="/today"><LayoutDashboard size={16} /> Today</NavLink>
           <NavLink href="/office"><NotebookPen size={16} /> My office</NavLink>
           <NavLink href="/agenda"><ClipboardList size={16} /> Agenda</NavLink>
+          <NavLink href="/tasks"><ListChecks size={16} /> <span className="flex-1">Tasks and delegation</span>{myTasks ? <span className="rounded-full bg-gold-500 px-2 text-[11px] font-semibold leading-5 text-navy-950">{myTasks}</span> : null}</NavLink>
           <NavLink href="/matters"><Inbox size={16} /> <span className="flex-1">Pending matters</span>{repliesOwed ? <span className="rounded-full bg-gold-500 px-2 text-[11px] font-semibold leading-5 text-navy-950">{repliesOwed}</span> : null}</NavLink>
           <NavLink href="/mail"><Mail size={16} /> Mail</NavLink>
           <NavLink href="/meetings"><Mic size={16} /> Meetings</NavLink>
