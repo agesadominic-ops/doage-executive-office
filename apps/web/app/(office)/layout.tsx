@@ -1,4 +1,5 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell } from "lucide-react";
+import Link from "next/link";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
@@ -26,6 +27,12 @@ export default async function OfficeLayout({ children }: { children: React.React
     .neq("created_by", office.user.id)
     .in("status", ["open", "in_progress", "blocked"]);
   const myTasks = mine ?? 0;
+  const { count: unread } = await office.supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", office.user.id)
+    .is("read_at", null);
+  const alerts = unread ?? 0;
   const i = 18;
   const sections: MobileSection[] = [
     { title: "Executive Office", links: [
@@ -122,6 +129,10 @@ export default async function OfficeLayout({ children }: { children: React.React
           <div className="min-w-0 flex-1 lg:flex-none">
             <BusinessSwitcher businesses={office.businesses} selected={office.selectedBusiness?.slug ?? null} action={selectBusiness} />
           </div>
+          <Link href="/alerts" aria-label={alerts ? `Alerts, ${alerts} unread` : "Alerts"} className="relative ml-auto rounded-full p-2 text-navy-800 hover:bg-ivory-100">
+            <Bell size={20} />
+            {alerts ? <span className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-gold-500 px-1 text-center text-[11px] font-semibold leading-5 text-navy-950">{alerts > 99 ? "99+" : alerts}</span> : null}
+          </Link>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-5 sm:pt-8 lg:px-8 lg:pb-8">{children}</main>
       </div>
