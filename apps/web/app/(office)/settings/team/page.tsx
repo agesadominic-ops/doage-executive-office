@@ -5,6 +5,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { FEATURES, requireOffice, requirePermission } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { formatDateTime } from "@/lib/utils";
+import { decideRequest } from "../../access/actions";
 import { changeRole, inviteMember, removeMember, revokeInvitation, setBusinessAccess, setMemberFeature, setMemberStatus } from "./actions";
 
 export const metadata = { title: "Team and access" };
@@ -23,6 +24,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     db.from("access_grants").select("grantee_membership_id, resource_id, permissions").eq("org_id", office.org.id).eq("resource_type", "business"),
     db.from("member_features").select("membership_id, feature").eq("org_id", office.org.id),
   ]);
+  const { data: requestRows } = await db.from("feature_requests").select("id, membership_id, feature, note, created_at").eq("org_id", office.org.id)
+    .eq("status", "pending").order("created_at").returns<{ id: string; membership_id: string; feature: string; note: string | null; created_at: string }[]>();
+  const requests = requestRows ?? [];
+  const openInvites = (invitations ?? []).filter((i) => !i.accepted_at && !i.revoked_at && new Date(i.expires_at) > new Date()).length;
+  const acceptedInvites = (invitations ?? []).filter((i) => i.accepted_at).length;
   const hasFeature = (membershipId: string, feature: string) => (featureRows ?? []).some((f) => f.membership_id === membershipId && f.feature === feature);
   const roles = assignableRoles(office.membership.role);
 
@@ -42,6 +48,43 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "People", value: people.filter((p) => p.status === "active").length },
+          { label: "Invitations waiting", value: openInvites },
+          { label: "Invitations accepted", value: acceptedInvites },
+          { label: "Access requests", value: requests.length, warn: requests.length > 0 },
+        ].map((x) => (
+          <Card key={x.label} className="p-4">
+            <p className="text-xs uppercase tracking-wide text-muted">{x.label}</p>
+            <p className={`mt-1 font-display text-4xl font-semibold leading-none sm:text-3xl ${x.warn ? "text-warning" : "text-navy-900"}`}>{x.value}</p>
+          </Card>
+        ))}
+      </div>
+
+      {requests.length ? (
+        <Card id="requests">
+          <CardHeader title="Access requests" description="People asking to use one of your private features." />
+          <CardBody>
+            <ul className="divide-y divide-line/60">
+              {requests.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">{people.find((p) => p.membershipId === r.membership_id)?.name ?? "Someone"} <span className="font-normal text-muted">asks for</span> {FEATURES.find((f) => f.key === r.feature)?.label ?? r.feature}</p>
+                    {r.note ? <p className="text-sm text-muted">&ldquo;{r.note}&rdquo;</p> : null}
+                  </div>
+                  <form action={decideRequest} className="flex gap-2">
+                    <input type="hidden" name="id" value={r.id} />
+                    <Button type="submit" name="approve" value="1" size="sm">Approve</Button>
+                    <Button type="submit" name="approve" value="0" size="sm" variant="outline">Decline</Button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader title="People" description={`${people.length} in ${office.org.name}`} />
@@ -114,7 +157,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Private features</p>
                     <p className="mb-2 text-xs text-muted">Hidden from this person unless you switch them on.</p>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      {FEATURES.map((f) => {
+                      {FEATURES.filter((f) => office.offers(f.key)).map((f) => {
                         const on = hasFeature(p.membershipId, f.key);
                         return (
                           <form key={f.key} action={setMemberFeature} className="flex items-center justify-between gap-2 text-sm">

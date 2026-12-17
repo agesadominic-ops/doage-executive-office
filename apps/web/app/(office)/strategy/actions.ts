@@ -155,3 +155,15 @@ export async function setMonthlyTargets(form: FormData) {
   revalidatePath(to);
   done(to, rows.length ? "Monthly targets saved." : "Monthly targets cleared: the year's target is spread evenly.");
 }
+
+export async function setPlanLock(form: FormData) {
+  const office = await requireOffice();
+  const plan = str(form, "plan_id");
+  const to = `/strategy/${plan}`;
+  if (!uuid.safeParse(plan).success) fail("/strategy", "That plan was not found.");
+  const lock = str(form, "lock") === "1";
+  const { error } = await office.supabase.rpc("set_plan_lock", { p_plan: plan, p_locked: lock });
+  if (error) fail(to, explain(error));
+  revalidatePath(to);
+  done(to, lock ? "Targets locked. Only you can change them now; everyone can still add figures." : "Targets unlocked for changes.");
+}

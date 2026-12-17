@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bot, CalendarPlus, CheckCircle2, Circle, Gavel, Mic, Send, Upload } from "lucide-react";
+import { Bot, CalendarPlus, Check, CheckCircle2, Circle, Gavel, Mic, MoonStar, PartyPopper, Send, Sun, Sunrise, Target, Upload } from "lucide-react";
 import { daysWaiting, isOverdue, matterUrgency, todayIn } from "@doage/core";
 import { AgendaList, type AgendaRow } from "@/components/office/agenda-list";
 import { COMMITMENT_COLUMNS, CommitmentList, type CommitmentRow } from "@/components/office/commitment-list";
@@ -97,6 +97,21 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       mine: strategy.kpis.filter((k) => k.owner_membership_id === office.membership.id).length,
     };
   }
+  // A friendly look back at the week: what you finished, and on which days.
+  const weekAgo = daysFromNow(-6).toISOString();
+  const [{ data: doneRows }, { data: figureRows }] = await Promise.all([
+    office.supabase.from("action_items").select("updated_at").eq("org_id", office.org.id).eq("owner_membership_id", office.membership.id)
+      .eq("status", "done").gte("updated_at", weekAgo).limit(500).returns<{ updated_at: string }[]>(),
+    office.supabase.from("strategy_kpi_entries").select("created_at").eq("org_id", office.org.id).eq("entered_by", office.user.id)
+      .gte("created_at", weekAgo).limit(500).returns<{ created_at: string }[]>(),
+  ]);
+  const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso));
+  const activeDays = new Set([...(doneRows ?? []).map((r) => dayKey(r.updated_at)), ...(figureRows ?? []).map((r) => dayKey(r.created_at))]);
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = daysFromNow(i - 6);
+    return { key: dayKey(d.toISOString()), label: new Intl.DateTimeFormat("en-GB", { weekday: "narrow", timeZone: tz }).format(d) };
+  });
+  const doneThisWeek = (doneRows ?? []).length;
   const priorities = priorityRows ?? [];
   const promises = promiseRows ?? [];
   const matters = matterRows ?? [];
@@ -129,7 +144,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">
           {new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz }).format(new Date())}
         </p>
-        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">{greeting(tz)}, {office.profile.fullName.split(" ")[0]}</h1>
+        <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-semibold text-navy-900">
+          <span className="grid size-10 place-items-center rounded-full bg-gold-100 text-gold-600 animate-pop">
+            {greeting(tz) === "Good morning" ? <Sunrise size={20} /> : greeting(tz) === "Good afternoon" ? <Sun size={20} /> : <MoonStar size={20} />}
+          </span>
+          {greeting(tz)}, {office.profile.fullName.split(" ")[0]}
+        </h1>
         <p className="mt-1 text-sm text-muted">{office.selectedBusiness ? `Showing ${office.selectedBusiness.name}.` : `Across ${office.businesses.length} businesses.`}</p>
       </div>
       <nav aria-label="Quick actions" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
@@ -177,6 +197,45 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </div>
         </Link>
       ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr] sm:gap-4">
+        {repliesOwed.length === 0 && overdue.length + overdueMatters.length === 0 ? (
+          <Card className="flex items-center gap-4 bg-gradient-to-br from-gold-100/70 to-white p-5">
+            <div className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-gold-600 shadow-sm animate-pop"><PartyPopper size={22} /></div>
+            <div>
+              <p className="font-display text-2xl font-semibold text-navy-900">You&apos;re all clear</p>
+              <p className="text-sm text-muted">No replies owed and nothing overdue. A good moment to think ahead.</p>
+            </div>
+          </Card>
+        ) : (
+          <Card className="flex items-center gap-4 p-5">
+            <div className="grid size-12 shrink-0 place-items-center rounded-full bg-navy-50 text-navy-800"><Target size={22} /></div>
+            <div>
+              <p className="font-display text-2xl font-semibold text-navy-900">
+                {repliesOwed.length + overdue.length + overdueMatters.length} thing{repliesOwed.length + overdue.length + overdueMatters.length === 1 ? "" : "s"} to clear
+              </p>
+              <p className="text-sm text-muted">Start with the oldest reply. Each one you clear moves your day forward.</p>
+            </div>
+          </Card>
+        )}
+        <Card className="p-5">
+          <div className="flex items-baseline justify-between">
+            <p className="text-xs uppercase tracking-wide text-muted">Your week</p>
+            <p className="text-sm"><span className="font-display text-2xl font-semibold text-navy-900">{doneThisWeek}</span> <span className="text-muted">done</span></p>
+          </div>
+          <div className="mt-3 flex justify-between" aria-label={`Active on ${activeDays.size} of the last 7 days`}>
+            {week.map((d) => (
+              <div key={d.key} className="flex flex-col items-center gap-1">
+                <span className={`grid size-7 place-items-center rounded-full text-[11px] ${activeDays.has(d.key) ? "bg-gold-500 text-navy-950" : d.key === today ? "border-2 border-dashed border-gold-400 text-muted" : "bg-navy-50 text-muted"}`}>
+                  {activeDays.has(d.key) ? <Check size={14} /> : null}
+                </span>
+                <span className={`text-[10px] ${d.key === today ? "font-semibold text-navy-900" : "text-muted"}`}>{d.label}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted">{activeDays.has(today) ? "Today counts. Keep it going." : "Finish one task today to light up today's circle."}</p>
+        </Card>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {[

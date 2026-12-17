@@ -4,7 +4,7 @@ import type { Office } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { QUARTERS, quarterOf, rollUp, type Kpi, type Month, type Objective, type Status } from "@/lib/strategy";
 
-export type Plan = { id: string; org_id: string; business_id: string | null; year: number; title: string; theme: string | null; status: "draft" | "active" | "closed"; created_by: string | null };
+export type Plan = { id: string; org_id: string; business_id: string | null; year: number; title: string; theme: string | null; status: "draft" | "active" | "closed"; created_by: string | null; locked_at: string | null };
 export type View = "month" | "quarter" | "year";
 export type KpiResult = { target: number | null; actual: number | null; ratio: number | null; entries: number; status: Status };
 
@@ -28,7 +28,7 @@ export function monthsFor(kpi: Kpi, months: Month[], view: View, at: { month: nu
 
 export async function loadPlan(office: Office, id: string) {
   const db = office.supabase;
-  const { data: plan } = await db.from("strategy_plans").select("id, org_id, business_id, year, title, theme, status, created_by").eq("id", id).maybeSingle<Plan>();
+  const { data: plan } = await db.from("strategy_plans").select("id, org_id, business_id, year, title, theme, status, created_by, locked_at").eq("id", id).maybeSingle<Plan>();
   if (!plan) return null;
   const [{ data: objectives }, { data: kpis }, { data: monthRows }, people] = await Promise.all([
     db.from("strategy_objectives").select("id, parent_id, level, title, description, owner_membership_id, weight, position").eq("plan_id", id).order("position").order("created_at").returns<Objective[]>(),
@@ -46,8 +46,10 @@ export async function loadPlan(office: Office, id: string) {
   for (const list of byKpi.values()) list.sort((a, b) => a.month - b.month);
   const normal = (kpis ?? []).map((k) => ({ ...k, baseline: Number(k.baseline), annual_target: Number(k.annual_target) }));
   const names = new Map(people.map((p) => [p.membershipId, p.name]));
-  const manager = office.can("decisions.approve") || office.can("org.admin");
-  return { plan, objectives: objectives ?? [], kpis: normal, months: byKpi, people: people.filter((p) => p.status === "active"), names, manager };
+  // Once the targets are locked, only the owner can change goals, KPIs and targets (migration 0035).
+  const open = !plan.locked_at || office.can("org.owner");
+  const manager = open && (office.can("decisions.approve") || office.can("org.admin"));
+  return { open, plan, objectives: objectives ?? [], kpis: normal, months: byKpi, people: people.filter((p) => p.status === "active"), names, manager };
 }
 
 export function results(kpis: Kpi[], months: Map<string, Month[]>, view: View, at: { month: number; part: number }) {

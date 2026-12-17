@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type MobileLink = { href: string; label: string; icon?: ReactNode; badge?: number };
+export type MobileLink = { href: string; label: string; icon?: ReactNode; badge?: number; locked?: boolean };
 export type MobileSection = { title: string; links: MobileLink[]; folded?: boolean };
 
 function isActive(path: string, href: string) {
@@ -120,7 +120,8 @@ export function MobileNav({ tabs, sections, more, account }: {
                             className={cn("flex min-h-12 items-center gap-3 px-4 text-[15px]", active ? "bg-navy-700 text-ivory-50" : "text-ivory-100")}
                           >
                             <span className="text-gold-400">{l.icon}</span>
-                            <span className="flex-1 truncate">{l.label}</span>
+                            <span className={cn("flex-1 truncate", l.locked && "opacity-60")}>{l.label}</span>
+                            {l.locked ? <Lock size={14} className="text-muted-dark" aria-label="Ask for access" /> : null}
                             {l.badge ? <span className="rounded-full bg-danger px-2 text-xs font-semibold leading-5 text-white">{l.badge}</span> : null}
                           </Link>
                         </li>

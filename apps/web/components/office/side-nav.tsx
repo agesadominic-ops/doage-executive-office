@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MobileLink, MobileSection } from "./mobile-nav";
 
@@ -22,7 +22,8 @@ function Item({ link, path }: { link: MobileLink; path: string }) {
       )}
     >
       <span className={active ? "text-gold-400" : ""}>{link.icon ?? <span className="block size-4" />}</span>
-      <span className="flex-1 truncate">{link.label}</span>
+      <span className={cn("flex-1 truncate", link.locked && "opacity-60")}>{link.label}</span>
+      {link.locked ? <Lock size={13} className="text-muted-dark" aria-label="Ask for access" /> : null}
       {link.badge ? <span className="rounded-full bg-gold-500 px-2 text-[11px] font-semibold leading-5 text-navy-950">{link.badge}</span> : null}
     </Link>
   );

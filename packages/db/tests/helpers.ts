@@ -60,7 +60,8 @@ export async function createOrg(pool: pg.Pool, owner: Session, slug: string, pla
     const r = await c.query("select public.create_organisation($1, $2) as id", [slug, slug]);
     return r.rows[0].id as string;
   });
-  await pool.query("update public.organisations set plan_id = (select id from public.plans where key = $2) where id = $1", [orgId, plan]);
+  // New sign-ups wait for approval (0035); tests start from an approved company.
+  await pool.query("update public.organisations set plan_id = (select id from public.plans where key = $2), status = 'active' where id = $1", [orgId, plan]);
   return orgId;
 }
 

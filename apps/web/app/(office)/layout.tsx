@@ -1,4 +1,4 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2 } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
@@ -33,6 +33,11 @@ export default async function OfficeLayout({ children }: { children: React.React
     .eq("user_id", office.user.id)
     .is("read_at", null);
   const alerts = unread ?? 0;
+  let pendingSignups = 0;
+  if (office.platformAdmin) {
+    const { data: orgs } = await office.supabase.rpc("admin_organisations");
+    pendingSignups = ((orgs ?? []) as { status: string }[]).filter((o) => o.status === "pending").length;
+  }
   const i = 18;
   const sections: MobileSection[] = [
     { title: "", links: [
@@ -49,11 +54,14 @@ export default async function OfficeLayout({ children }: { children: React.React
       { href: "/projects", label: "Projects", icon: <FolderKanban size={i} /> },
       { href: "/knowledge", label: "Documents", icon: <Library size={i} /> },
     ] },
-    { title: "Advisors", links: [
-      ...(office.has("committee") ? [{ href: "/decisions", label: "Decision Room", icon: <Gavel size={i} /> }] : []),
-      ...(office.has("agents") ? [{ href: "/agents", label: "AI management team", icon: <Bot size={i} /> }] : []),
-      ...(office.has("radar") ? [{ href: "/radar", label: "Opportunity Radar", icon: <Radar size={i} /> }] : []),
-    ] },
+    { title: "Advisors", links: ([
+      { key: "committee", href: "/decisions", label: "Decision Room", icon: <Gavel size={i} /> },
+      { key: "agents", href: "/agents", label: "AI management team", icon: <Bot size={i} /> },
+      { key: "radar", href: "/radar", label: "Opportunity Radar", icon: <Radar size={i} /> },
+    ] as const).filter((l) => office.offers(l.key)).map((l) => office.has(l.key)
+      ? { href: l.href, label: l.label, icon: l.icon }
+      : { href: `/access?feature=${l.key}`, label: l.label, icon: l.icon, locked: true }) },
+    ...(office.platformAdmin ? [{ title: "Administration", links: [{ href: "/admin", label: "Sign-ups and companies", icon: <ShieldCheck size={i} />, badge: pendingSignups }] }] : []),
     { title: "More", folded: true, links: [
       { href: "/office", label: "My office", icon: <NotebookPen size={i} /> },
       { href: "/booking", label: "Booking", icon: <CalendarClock size={i} /> },
