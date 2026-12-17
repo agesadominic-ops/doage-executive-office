@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { oauthProviders } from "@/lib/env";
-import { signIn, signInWithProvider, signUp } from "./actions";
+import { requestPasswordReset, signIn, signInWithProvider, signUp } from "./actions";
 
 export const metadata = { title: "Sign in" };
 
@@ -14,6 +14,27 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const signup = params.mode === "signup";
   const next = params.next ?? "/today";
   const providers = oauthProviders();
+
+  if (params.mode === "forgot") {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-semibold text-navy-900">Reset your password</h1>
+          <p className="mt-1 text-sm text-muted">Enter the email you sign in with and we will send you a link to choose a new password.</p>
+        </div>
+        {params.error ? <Notice tone="error">{params.error}</Notice> : null}
+        <form action={requestPasswordReset} className="space-y-4">
+          <Field label="Email" htmlFor="email">
+            <Input id="email" name="email" type="email" autoComplete="email" required />
+          </Field>
+          <Button type="submit" className="w-full" size="lg">Send reset link</Button>
+        </form>
+        <p className="text-center text-sm text-muted">
+          Remembered it? <Link className="font-medium text-navy-900 underline" href="/login">Back to sign in</Link>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -37,6 +58,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Field label="Password" htmlFor="password" hint={signup ? "At least 12 characters." : undefined}>
           <Input id="password" name="password" type="password" autoComplete={signup ? "new-password" : "current-password"} minLength={12} required />
         </Field>
+        {signup ? null : (
+          <p className="-mt-2 text-right text-sm">
+            <Link className="font-medium text-navy-900 underline" href="/login?mode=forgot">Forgot password?</Link>
+          </p>
+        )}
         <Button type="submit" className="w-full" size="lg">
           {signup ? "Create account" : "Sign in"}
         </Button>

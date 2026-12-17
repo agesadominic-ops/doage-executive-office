@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { isMfaFresh, requireOffice } from "@/lib/context";
 import { formatDateTime } from "@/lib/utils";
-import { addMailAccount, changeMailPassword, removeMailAccount, setMailAccountBusiness, setMailAccountStatus, setSystemSender } from "./actions";
+import { addMailAccount, changeMailPassword, removeMailAccount, setBusinessSender, setMailAccountBusiness, setMailAccountStatus, setSystemSender } from "./actions";
 
 export const metadata = { title: "Mail accounts" };
 
@@ -30,6 +30,9 @@ type Outbound = { id: string; kind: string; to_address: string; status: "queued"
 const KIND_LABELS: Record<string, string> = {
   invitation: "Invitation", booking_received: "Booking request received", booking_confirmed: "Booking confirmed", booking_declined: "Booking declined",
   booking_cancelled: "Booking cancelled", booking_request_host: "New booking (to host)", booking_cancelled_host: "Guest cancelled (to host)",
+  booking_calendar_host: "Calendar copy (to host)", meeting_invite: "Meeting invitation", meeting_invite_cancelled: "Meeting cancelled",
+  meeting_invite_host: "Meeting copy (to host)", issue_assigned: "Issue assigned", task_assigned: "Task assigned", task_update: "Task update",
+  password_reset: "Password reset",
 };
 
 const STATUS = { active: <Badge tone="good">Syncing</Badge>, paused: <Badge>Paused</Badge>, error: <Badge tone="bad">Needs attention</Badge> };
@@ -50,6 +53,10 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
     : { data: [] as Outbound[] };
   const sender = accounts.find((a) => a.sends_system_mail);
   const myAccounts = accounts.filter((a) => a.owner_membership_id === office.membership.id);
+  const { data: senderRows } = isAdmin
+    ? await office.supabase.from("business_senders").select("business_id, account_id").eq("org_id", office.org.id)
+    : { data: [] as { business_id: string; account_id: string }[] };
+  const businessSender = new Map((senderRows ?? []).map((r) => [r.business_id, r.account_id]));
   const mfaFresh = isMfaFresh(office, 9);
   const tz = office.profile.timezone;
 
@@ -143,6 +150,33 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
               </div>
               <Button type="submit">Save</Button>
             </form>
+            {office.businesses.length ? (
+              <div className="space-y-3 border-t border-line pt-4">
+                <div>
+                  <h3 className="text-sm font-medium text-ink">Each business&apos;s own address</h3>
+                  <p className="text-xs text-muted">Tasks, issues, bookings and invitations for a business go out from its mailbox and under its name. Leave it on the main mailbox to use the one above.</p>
+                </div>
+                {office.businesses.map((b) => {
+                  const current = businessSender.get(b.id) ?? "";
+                  const known = accounts.find((a) => a.id === current);
+                  return (
+                    <form key={b.id} action={setBusinessSender} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <input type="hidden" name="business_id" value={b.id} />
+                      <div className="flex-1">
+                        <Field label={b.name} htmlFor={`sender-${b.id}`}>
+                          <Select id={`sender-${b.id}`} name="account_id" defaultValue={current}>
+                            <option value="">Main mailbox{sender ? ` (${sender.email_address})` : ""}</option>
+                            {known && !myAccounts.some((a) => a.id === known.id) ? <option value={known.id}>{known.email_address}</option> : null}
+                            {myAccounts.map((a) => <option key={a.id} value={a.id}>{a.email_address}</option>)}
+                          </Select>
+                        </Field>
+                      </div>
+                      <Button type="submit" variant="outline">Save</Button>
+                    </form>
+                  );
+                })}
+              </div>
+            ) : null}
             {(outbound ?? []).length ? (
               <div>
                 <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Recent system email</h3>

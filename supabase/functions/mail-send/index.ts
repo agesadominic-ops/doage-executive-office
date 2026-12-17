@@ -9,7 +9,7 @@ import { calendarFileFor } from "./ics.ts";
 const APP_URL = (Deno.env.get("APP_URL") ?? "https://doage-executive-office.vercel.app").replace(/\/$/, "");
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false });
 
-type Email = { id: string; org_id: string; kind: string; to_address: string; payload: Record<string, unknown>; attempts: number };
+type Email = { id: string; org_id: string; business_id: string | null; kind: string; to_address: string; payload: Record<string, unknown>; attempts: number };
 type Sender = { email_address: string; display_name: string; username: string; password: string; smtp_host: string; smtp_port: number; smtp_tls: boolean };
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -61,6 +61,13 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
         { href: link, label: "Accept invitation" }, "The link works only for this email address and expires in 7 days. If you were not expecting this, you can ignore this email.");
       break;
     }
+    case "password_reset":
+      subject = "Reset your DOAGE Executive Office password";
+      html = layout(org, [`Dear ${esc(p.name || "colleague")},`,
+        "Someone asked to reset the password for your DOAGE Executive Office account. Choose a new password with the button below."],
+        { href: String(p.link), label: "Choose a new password" },
+        "The link works once and expires in one hour. If you did not ask for this, ignore this email: your password stays the same.");
+      break;
     case "booking_received":
       subject = `Request received: ${p.meeting} on ${when(p)}`;
       html = layout(org, [`Dear ${esc(p.guest_name)},`, `Thank you. Your request for ${meeting} has been received and will be confirmed by email.`, `When: ${at}`, where].filter(Boolean),
@@ -156,6 +163,22 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
   return { subject, html, text: strip(html) };
 }
 
+/** A one-time password reset link, made at sending time so it is never stored. */
+async function resetLink(email: string) {
+  const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const res = await fetch(`${base}/auth/v1/admin/generate_link`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ type: "recovery", email }),
+  });
+  if (!res.ok) throw new Error(`Could not make a reset link (${res.status})`);
+  const body = await res.json();
+  const hashed = body.hashed_token ?? body.properties?.hashed_token;
+  if (!hashed) throw new Error("Could not make a reset link");
+  return `${APP_URL}/auth/confirm?token_hash=${encodeURIComponent(hashed)}&type=recovery&next=${encodeURIComponent("/login/reset")}`;
+}
+
 async function authorised(req: Request) {
   const token = req.headers.get("x-sync-token") ?? "";
   if (!token) return false;
@@ -169,17 +192,21 @@ async function run() {
   let sent = 0;
   for (const e of emails) {
     try {
-      if (!transports.has(e.org_id)) {
-        const [s] = await sql<Sender[]>`select * from app.sender_credentials(${e.org_id})`;
-        const [o] = await sql<{ logo: string | null }[]>`select branding ->> 'logo_url' as logo from public.organisations where id = ${e.org_id}`;
-        transports.set(e.org_id, s ? {
+      // Each business may send from its own mailbox; otherwise the organisation's is used.
+      const key = `${e.org_id}:${e.business_id ?? ""}`;
+      if (!transports.has(key)) {
+        const [s] = await sql<Sender[]>`select * from app.sender_credentials(${e.org_id}, ${e.business_id})`;
+        const [o] = await sql<{ logo: string | null }[]>`select coalesce((select settings ->> 'logo_url' from public.businesses where id = ${e.business_id}),
+          branding ->> 'logo_url') as logo from public.organisations where id = ${e.org_id}`;
+        transports.set(key, s ? {
           t: nodemailer.createTransport({ host: s.smtp_host, port: s.smtp_port, secure: s.smtp_port === 465 || s.smtp_tls,
             auth: { user: s.username, pass: s.password }, connectionTimeout: 15_000, socketTimeout: 30_000 }),
           from: `"${s.display_name.replace(/"/g, "")}" <${s.email_address}>`, org: s.display_name, logo: o?.logo ?? null,
         } : null);
       }
-      const sender = transports.get(e.org_id);
+      const sender = transports.get(key);
       if (!sender) throw new Error("No sending mailbox chosen yet. Choose one in Mail accounts.");
+      if (e.kind === "password_reset") e.payload = { ...e.payload, link: await resetLink(e.to_address) };
       const msg = render(e, sender.org, sender.logo);
       const ics = calendarFileFor(e.kind, e.payload);
       await sender.t.sendMail({ from: sender.from, to: e.to_address, subject: msg.subject, text: msg.text, html: msg.html,

@@ -54,6 +54,36 @@ export async function signInWithProvider(form: FormData) {
   redirect(data.url);
 }
 
+/** Sends a password reset link. Always shows the same message, so the form does not reveal who has an account. */
+export async function requestPasswordReset(form: FormData) {
+  const email = z.string().email().safeParse(str(form, "email"));
+  if (!email.success) fail("/login?mode=forgot", "Enter the email address you sign in with.");
+  const supabase = await createClient();
+  // The link goes out from the organisation's own mailbox (see request_password_reset and mail-send).
+  await supabase.rpc("request_password_reset", { p_email: email.data });
+  redirect("/login?notice=" + encodeURIComponent("If that email has an account, a reset link is on its way. It works for one hour."));
+}
+
+const newPassword = z
+  .object({ password: z.string().min(12, "Use at least 12 characters."), confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { message: "The two passwords do not match." });
+
+/** Sets a new password for the person who opened the reset link. */
+export async function setNewPassword(form: FormData) {
+  const parsed = newPassword.safeParse({ password: String(form.get("password") ?? ""), confirm: String(form.get("confirm") ?? "") });
+  if (!parsed.success) fail("/login/reset", parsed.error.issues[0]?.message ?? "Check the form.");
+  const supabase = await createClient();
+  const { data: user } = await supabase.auth.getUser();
+  if (!user.user) fail("/login?mode=forgot", "That reset link has expired. Ask for a new one.");
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    // People with an authenticator app must confirm a code before the password can change.
+    if (error.code === "insufficient_aal") redirect(`/mfa?stepup=1&next=${encodeURIComponent("/login/reset")}`);
+    fail("/login/reset", error.code === "same_password" ? "Choose a password you have not used here before." : error.message);
+  }
+  redirect("/today?notice=" + encodeURIComponent("Your password has been changed."));
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });

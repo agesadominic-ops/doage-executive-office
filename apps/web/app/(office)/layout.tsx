@@ -119,6 +119,7 @@ export default async function OfficeLayout({ children }: { children: React.React
               <LogOut size={14} /> Sign out
             </button>
           </form>
+          <p className="mt-4 text-[11px] text-muted-dark/70">Designed and built by Stir Up Agency</p>
         </div>
       </aside>
 
@@ -157,6 +158,7 @@ export default async function OfficeLayout({ children }: { children: React.React
                 <LogOut size={16} /> Sign out
               </button>
             </form>
+            <p className="mt-3 text-[11px] text-muted-dark/70">Designed and built by Stir Up Agency</p>
           </>
         }
       />

@@ -9,6 +9,8 @@ export const metadata: Metadata = {
   title: { default: "DOAGE Executive Office", template: "%s · DOAGE Executive Office" },
   description: "AI-powered executive office, chief of staff and business management platform.",
   applicationName: "DOAGE Executive Office",
+  creator: "Stir Up Agency",
+  authors: [{ name: "Stir Up Agency" }],
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [

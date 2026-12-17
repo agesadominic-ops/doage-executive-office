@@ -126,3 +126,16 @@ export async function setSystemSender(form: FormData) {
   revalidatePath(BACK);
   done(BACK, id ? "Sending mailbox saved. Waiting emails are being sent now." : "System email turned off. Emails will wait until you choose a mailbox.");
 }
+
+export async function setBusinessSender(form: FormData) {
+  const office = await requireOffice();
+  const business = str(form, "business_id");
+  const id = str(form, "account_id");
+  if (!office.businesses.some((b) => b.id === business)) fail(BACK, "That business was not found.");
+  if (id && !/^[0-9a-f-]{36}$/.test(id)) fail(BACK, "That mailbox was not found.");
+  const { error } = await office.supabase.rpc("set_business_sender", { p_business: business, p_account: id || null });
+  if (error) fail(BACK, explain(error));
+  revalidatePath(BACK);
+  const name = office.businesses.find((b) => b.id === business)?.name ?? "This business";
+  done(BACK, id ? `${name} now sends its emails from its own mailbox.` : `${name} now uses the main mailbox.`);
+}
