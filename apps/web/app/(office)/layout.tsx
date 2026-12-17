@@ -1,4 +1,4 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2, ShieldCheck } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2, ShieldCheck, Plane } from "lucide-react";
 import Link from "next/link";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
@@ -38,6 +38,12 @@ export default async function OfficeLayout({ children }: { children: React.React
     const { data: orgs } = await office.supabase.rpc("admin_organisations");
     pendingSignups = ((orgs ?? []) as { status: string }[]).filter((o) => o.status === "pending").length;
   }
+  let pendingRequests = 0;
+  if (office.can("members.manage")) {
+    const { count } = await office.supabase.from("staff_requests").select("id", { count: "exact", head: true })
+      .eq("org_id", office.org.id).eq("status", "pending").neq("membership_id", office.membership.id);
+    pendingRequests = count ?? 0;
+  }
   const i = 18;
   const sections: MobileSection[] = [
     { title: "", links: [
@@ -52,6 +58,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       { href: "/strategy", label: "Strategy and KPIs", icon: <Target size={i} /> },
       { href: "/portfolio", label: "Portfolio", icon: <Briefcase size={i} /> },
       { href: "/projects", label: "Projects", icon: <FolderKanban size={i} /> },
+      { href: "/requests", label: "Leave and expenses", icon: <Plane size={i} />, badge: pendingRequests },
       { href: "/knowledge", label: "Documents", icon: <Library size={i} /> },
     ] },
     { title: "Advisors", links: ([

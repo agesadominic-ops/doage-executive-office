@@ -197,6 +197,16 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
         "Sent on Fridays at 5 PM to owners and admins. Turn it off in Settings > Security and email.");
       break;
     }
+    case "request_submitted":
+      subject = `${p.kind === "leave" ? "Leave request" : "Expense claim"} from ${p.name}`;
+      html = layout(org, [`${esc(p.name)} asks for ${esc(p.what)}.`, p.note ? `Their note: “${esc(p.note)}”` : ""].filter(Boolean),
+        { href: `${APP_URL}/requests?view=approve`, label: "Approve or decline" }, "You get this because you manage the team.");
+      break;
+    case "request_decided":
+      subject = `${p.what} was ${p.status}`;
+      html = layout(org, [`Dear ${esc(p.name)},`, `${esc(p.what)} was <strong>${esc(p.status)}</strong>.`, p.note ? `Reply: “${esc(p.note)}”` : ""].filter(Boolean),
+        { href: `${APP_URL}/requests`, label: "See my requests" });
+      break;
     default:
       throw new Error(`Unknown email kind ${e.kind}`);
   }
