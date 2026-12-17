@@ -72,7 +72,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       { href: "/settings/mail", label: "Mail accounts", icon: <AtSign size={i} /> },
       { href: "/settings/calendars", label: "Calendars", icon: <CalendarDays size={i} /> },
       { href: "/settings/organisation", label: "Organisation", icon: <Settings size={i} /> },
-      { href: "/settings/security", label: "Security", icon: <KeyRound size={i} /> },
+      { href: "/settings/security", label: "Security and email", icon: <KeyRound size={i} /> },
       ...(office.can("audit.read") ? [{ href: "/settings/audit", label: "Audit log", icon: <ScrollText size={i} /> }] : []),
     ] },
   ].filter((section) => section.links.length > 0);

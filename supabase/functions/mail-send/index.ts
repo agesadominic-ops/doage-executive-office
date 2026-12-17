@@ -40,7 +40,7 @@ ${currentLogo ? `<p style="margin:0 0 14px"><img src="${esc(currentLogo)}" alt="
 ${footer ? `<p style="font-size:13px;color:#3C4658;margin:18px 0 0">${footer}</p>` : ""}</div></body></html>`;
 }
 
-const strip = (html: string) => html.replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, "$2: $1").replace(/<br\s*\/?>/g, "\n").replace(/<\/p>/g, "\n\n").replace(/<[^>]+>/g, "")
+const strip = (html: string) => html.replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, "$2: $1").replace(/<br\s*\/?>/g, "\n").replace(/<\/t[dh]>/g, "  ").replace(/<\/tr>/g, "\n").replace(/<li[^>]*>/g, "- ").replace(/<\/li>/g, "\n").replace(/<\/p>/g, "\n\n").replace(/<[^>]+>/g, "")
   .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, "\n\n").trim();
 
 export function render(e: Email, org: string, orgLogo: string | null = null) {
@@ -156,6 +156,45 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
         p.note ? `${assigned ? "Note" : "Their update"}: ${esc(p.note).replace(/\n/g, "<br>")}` : "",
       ].filter(Boolean), { href: `${APP_URL}/tasks/${p.task_id}`, label: assigned ? "Open the task" : "See the task" },
         assigned ? "Update its status and report back from the task page." : undefined);
+      break;
+    }
+    case "daily_briefing": {
+      const day = (d: unknown) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00Z`));
+      type Item = Record<string, unknown>;
+      const list = (items: Item[], fn: (i: Item) => string) => `<ul style="margin:0;padding-left:18px">${items.map((i) => `<li style="margin:0 0 4px">${fn(i)}</li>`).join("")}</ul>`;
+      const meetings = (p.meetings ?? []) as Item[];
+      const tasks = (p.tasks ?? []) as Item[];
+      const kpis = (p.kpis ?? []) as Item[];
+      const waiting = (p.waiting ?? []) as Item[];
+      const section = (title: string, body: string) => `<strong style="color:#0E1A2B">${title}</strong><br>${body}`;
+      subject = `Your day: ${[meetings.length ? `${meetings.length} meeting${meetings.length > 1 ? "s" : ""}` : "", tasks.length ? `${tasks.length} task${tasks.length > 1 ? "s" : ""} due` : "", waiting.length ? "items waiting" : ""].filter(Boolean).join(", ") || "your briefing"}`;
+      html = layout(org, [
+        `Good morning ${esc(p.name)}, here is ${esc(p.date)}.`,
+        meetings.length ? section("Meetings today", list(meetings, (m) => `${esc(m.time)} ${esc(m.title)}${m.with ? ` with ${esc(m.with)}` : ""}${m.pending ? " (waiting for you to confirm)" : ""}`)) : "",
+        tasks.length ? section("Tasks due", list(tasks, (t) => `${esc(t.title)}${t.overdue ? ` <span style="color:#A23B2A">(overdue since ${esc(day(t.due))})</span>` : " (due today)"}`)) : "",
+        kpis.length ? section("Targets needing attention", list(kpis, (k) => `${esc(k.name)}: ${k.status === "off_track" ? '<span style="color:#A23B2A">off track</span>' : '<span style="color:#9A6B12">at risk</span>'}`)) : "",
+        waiting.length ? section("Waiting for you", list(waiting, (w) => `<a href="${esc(`${APP_URL}${w.url}`)}" style="color:#0E1A2B">${esc(w.label)}: ${esc(w.count)}</a>`)) : "",
+      ].filter(Boolean), { href: `${APP_URL}/today`, label: "Open my day" },
+        "You get this at 7 AM on days with something to report. Turn it off in Settings > Security and email.");
+      break;
+    }
+    case "weekly_report": {
+      type Person = { name: string; done: number; open: number; overdue: number; figures: number };
+      const people = (p.people ?? []) as Person[];
+      const slipping = (p.slipping ?? []) as Array<{ title: string; owner: string; due: string }>;
+      const k = (p.kpis ?? {}) as Record<string, number>;
+      const day = (d: unknown) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00Z`));
+      const cell = "padding:6px 8px;border-bottom:1px solid #EEE9DD;text-align:left";
+      const table = `<table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th style="${cell}">Person</th><th style="${cell}">Done</th><th style="${cell}">Open</th><th style="${cell}">Overdue</th><th style="${cell}">Figures</th></tr>${
+        people.map((x) => `<tr><td style="${cell}">${esc(x.name)}</td><td style="${cell}">${esc(x.done)}</td><td style="${cell}">${esc(x.open)}</td><td style="${cell}${x.overdue > 0 ? ";color:#A23B2A;font-weight:600" : ""}">${esc(x.overdue)}</td><td style="${cell}">${esc(x.figures)}</td></tr>`).join("")}</table>`;
+      subject = `Team report: ${people.reduce((n, x) => n + Number(x.done), 0)} tasks done this week`;
+      html = layout(org, [
+        `<strong style="color:#0E1A2B">${esc(p.week)}</strong>`,
+        table,
+        `Targets: ${esc(k.on_track ?? 0)} on track, ${esc(k.at_risk ?? 0)} at risk, ${esc(k.off_track ?? 0)} off track, ${esc(k.no_data ?? 0)} without figures yet.`,
+        slipping.length ? `<strong style="color:#0E1A2B">Slipping</strong><br><ul style="margin:0;padding-left:18px">${slipping.map((t) => `<li>${esc(t.title)}, ${esc(t.owner)} (due ${esc(day(t.due))})</li>`).join("")}</ul>` : "Nothing is overdue.",
+      ], { href: `${APP_URL}/tasks`, label: "Open Tasks" },
+        "Sent on Fridays at 5 PM to owners and admins. Turn it off in Settings > Security and email.");
       break;
     }
     default:
