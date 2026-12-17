@@ -24,7 +24,7 @@
 
   --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-cormorant), ui-sans-serif, system-ui, sans-serif;
-  --radius-card: 0.75rem;
+  --radius-card: 1rem;
 }
 
 @layer base {
@@ -41,4 +41,22 @@
 }
 @layer base {
   a, button, summary, select { -webkit-tap-highlight-color: transparent; }
+}
+
+/* Friendly motion: gentle, short, and switched off for people who prefer less movement. */
+@keyframes doage-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes doage-pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+.animate-in { animation: doage-rise 0.25s ease-out both; }
+.animate-pop { animation: doage-pop 0.45s cubic-bezier(.2,.8,.2,1) both; }
+main > * { animation: doage-rise 0.3s ease-out both; }
+main > *:nth-child(2) { animation-delay: 0.03s; }
+main > *:nth-child(3) { animation-delay: 0.06s; }
+main > *:nth-child(4) { animation-delay: 0.09s; }
+main > *:nth-child(n+5) { animation-delay: 0.12s; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@layer base {
+  body { background-image: radial-gradient(1200px 400px at 100% -10%, rgba(201, 164, 94, 0.10), transparent 60%); background-attachment: fixed; }
+  ::selection { background: var(--color-gold-100); }
 }

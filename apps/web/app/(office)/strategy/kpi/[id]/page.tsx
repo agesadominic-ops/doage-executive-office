@@ -28,7 +28,7 @@ export default async function KpiPage({ params, searchParams }: { params: Promis
   const months = data.months.get(kpi.id) ?? [];
   const ytd = rollUp(kpi, monthsFor(kpi, months, "year", at));
   const goal = data.objectives.find((o) => o.id === kpi.objective_id);
-  const editable = canEditObjective(kpi.objective_id, data.objectives, office.membership.id, data.manager);
+  const editable = data.open && canEditObjective(kpi.objective_id, data.objectives, office.membership.id, data.manager);
   const canEnter = editable || kpi.owner_membership_id === office.membership.id;
   const { data: setTargets } = await office.supabase.from("strategy_kpi_targets").select("month, target").eq("kpi_id", kpi.id).returns<{ month: number; target: number }[]>();
   const custom = new Map((setTargets ?? []).map((t) => [t.month, Number(t.target)]));

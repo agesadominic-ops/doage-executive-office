@@ -1,8 +1,9 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-[var(--radius-card)] border border-line bg-white", className)} {...props} />;
+  return <div className={cn("rounded-[var(--radius-card)] border border-line/80 bg-white shadow-[0_1px_2px_rgba(14,26,43,0.04),0_6px_20px_-12px_rgba(14,26,43,0.12)]", className)} {...props} />;
 }
 
 export function CardHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
@@ -32,9 +33,10 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "good
   return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", tones[tone])}>{children}</span>;
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-line px-6 py-8 text-center">
+    <div className="rounded-xl border border-dashed border-line bg-ivory-50/60 px-6 py-8 text-center">
+      <div className="mx-auto mb-2 grid size-10 place-items-center rounded-full bg-gold-100 text-gold-600 animate-pop">{icon ?? <Sparkles size={18} />}</div>
       <p className="text-sm font-medium text-ink">{title}</p>
       {children ? <div className="mt-1 text-sm text-muted">{children}</div> : null}
     </div>

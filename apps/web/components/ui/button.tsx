@@ -3,12 +3,12 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium transition-[background-color,box-shadow,transform] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
-        primary: "bg-navy-900 text-ivory-100 hover:bg-navy-800",
-        accent: "bg-gold-500 text-navy-950 hover:bg-gold-400",
+        primary: "bg-navy-900 text-ivory-100 shadow-sm hover:bg-navy-800 hover:shadow-md",
+        accent: "bg-gold-500 text-navy-950 shadow-sm hover:bg-gold-400 hover:shadow-md",
         outline: "border border-line bg-white text-ink hover:bg-navy-50",
         ghost: "text-ink hover:bg-navy-50",
         danger: "bg-danger text-white hover:opacity-90",

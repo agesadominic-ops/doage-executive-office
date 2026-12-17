@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Lock, Unlock } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, EmptyState, Notice } from "@/components/ui/card";
@@ -8,7 +9,7 @@ import { requireOffice } from "@/lib/context";
 import type { Person } from "@/lib/people";
 import { canEditObjective, formatFigure, LEVELS, objectiveProgress, pct, planProgress, quarterOf, type Kpi, type Level, type Month, type Objective } from "@/lib/strategy";
 import { loadPlan, position, results, type KpiResult, type View } from "@/lib/strategy-data";
-import { addEntry, addKpi, addObjective, deleteObjective } from "../actions";
+import { addEntry, addKpi, addObjective, deleteObjective, setPlanLock } from "../actions";
 
 export const metadata = { title: "Strategy" };
 
@@ -31,6 +32,7 @@ type Ctx = {
   people: Person[];
   me: string;
   manager: boolean;
+  open: boolean;
   today: string;
   current: number;
 };
@@ -138,7 +140,7 @@ function KpiRow({ ctx, kpi, editable }: { ctx: Ctx; kpi: Kpi; editable: boolean 
 function GoalNode({ ctx, goal, depth }: { ctx: Ctx; goal: Objective; depth: number }) {
   const ratio = objectiveProgress(goal.id, ctx.objectives, ctx.kpis, ctx.ratios);
   const status = statusFromRatio(ratio);
-  const editable = canEditObjective(goal.id, ctx.objectives, ctx.me, ctx.manager);
+  const editable = ctx.open && canEditObjective(goal.id, ctx.objectives, ctx.me, ctx.manager);
   const kpis = ctx.kpis.filter((k) => k.objective_id === goal.id);
   const children = ctx.objectives.filter((o) => o.parent_id === goal.id);
   const level = LEVELS.find((l) => l.key === goal.level);
@@ -186,7 +188,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   const office = await requireOffice();
   const data = await loadPlan(office, id);
   if (!data) notFound();
-  const { plan, objectives, kpis, months, people, names, manager } = data;
+  const { plan, objectives, kpis, months, people, names, manager, open } = data;
   const view: View = query.view === "month" || query.view === "quarter" ? query.view : "year";
   const at = position(plan.year, office.profile.timezone);
   const res = results(kpis, months, view, at);
@@ -195,7 +197,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   const counts = { on_track: 0, at_risk: 0, off_track: 0, no_data: 0 };
   for (const r of res.values()) counts[r.status]++;
   const back = `/strategy/${plan.id}${view === "year" ? "" : `?view=${view}`}`;
-  const ctx: Ctx = { planId: plan.id, back, objectives, kpis, months, res, ratios, names, people, me: office.membership.id, manager, today: at.today, current: at.month };
+  const ctx: Ctx = { planId: plan.id, back, objectives, kpis, months, res, ratios, names, people, me: office.membership.id, manager, open, today: at.today, current: at.month };
   const roots = objectives.filter((o) => o.parent_id === null);
   const period = view === "month" ? MONTHS[at.month - 1] : view === "quarter" ? `Quarter ${quarterOf(at.month)}` : `January to ${MONTHS[at.month - 1]}`;
   const bizName = plan.business_id ? office.businesses.find((b) => b.id === plan.business_id)?.name : null;
@@ -209,7 +211,17 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
           <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">{plan.title}</h1>
           {plan.theme ? <p className="mt-1 max-w-2xl text-sm text-muted">{plan.theme}</p> : null}
         </div>
-        <Link href="/strategy?all=1" className="text-sm font-medium text-navy-700 underline">All plans</Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {plan.locked_at ? <Badge tone="gold"><Lock size={12} className="mr-1" /> Targets locked</Badge> : null}
+          {office.can("org.owner") ? (
+            <form action={setPlanLock}>
+              <input type="hidden" name="plan_id" value={plan.id} />
+              <input type="hidden" name="lock" value={plan.locked_at ? "0" : "1"} />
+              <Button type="submit" size="sm" variant={plan.locked_at ? "outline" : "accent"}>{plan.locked_at ? <><Unlock size={14} /> Unlock targets</> : <><Lock size={14} /> Lock agreed targets</>}</Button>
+            </form>
+          ) : null}
+          <Link href="/strategy?all=1" className="text-sm font-medium text-navy-700 underline">All plans</Link>
+        </div>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
@@ -237,6 +249,10 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
           ))}
         </nav>
       </Card>
+
+      {plan.locked_at && !open ? (
+        <Notice tone="info">The targets for this plan have been agreed and locked. You can still add figures; ask the owner if a target needs to change.</Notice>
+      ) : null}
 
       {behind.length ? (
         <Notice tone="error">

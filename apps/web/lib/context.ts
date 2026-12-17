@@ -9,10 +9,10 @@ export const ORG_COOKIE = "doage_org";
 
 /** Private features, hidden from invited people unless they are given access (migration 0033). */
 export const FEATURES = [
-  { key: "committee", label: "AI Executive Committee and Decision Room" },
-  { key: "agents", label: "AI management team" },
-  { key: "radar", label: "Opportunity Radar" },
-  { key: "financials", label: "Business financials" },
+  { key: "committee", label: "AI Executive Committee and Decision Room", href: "/decisions", blurb: "Raise what's on your mind and get a view from seven AI advisers before a decision is taken." },
+  { key: "agents", label: "AI management team", href: "/agents", blurb: "Give research, drafts and analysis to fourteen AI directors, each with their own area." },
+  { key: "radar", label: "Opportunity Radar", href: "/radar", blurb: "Opportunities and warnings picked up from mail, meetings and documents." },
+  { key: "financials", label: "Business financials", href: "/portfolio", blurb: "Revenue, costs and cash for each business in the group." },
 ] as const;
 export type Feature = (typeof FEATURES)[number]["key"];
 export const BUSINESS_COOKIE = "doage_business";
@@ -26,6 +26,7 @@ export type Organisation = {
   branding: { product_name?: string; logo_url?: string | null };
   settings: { require_mfa?: boolean; timezone?: string };
   plan_id: string | null;
+  features: string[] | null;
 };
 
 type MembershipRow = {
@@ -73,10 +74,15 @@ export const requireOffice = cache(async () => {
     .returns<MembershipRow[]>();
   if (error) throw new Error(`Could not load memberships: ${error.message}`);
   if (!memberships || memberships.length === 0) redirect("/onboarding");
+  // Only approved companies count; a new sign-up waits for an administrator (migration 0035).
+  const { data: orgStates } = await supabase.rpc("my_organisations");
+  const activeOrgs = new Set(((orgStates ?? []) as { org_id: string; status: string }[]).filter((o) => o.status === "active").map((o) => o.org_id));
+  const usable = memberships.filter((m) => activeOrgs.has(m.org_id));
+  if (usable.length === 0) redirect("/pending");
 
   const store = await cookies();
   const preferred = store.get(ORG_COOKIE)?.value;
-  const membership = memberships.find((m) => m.org_id === preferred) ?? memberships[0]!;
+  const membership = usable.find((m) => m.org_id === preferred) ?? usable[0]!;
   const roleKey = membership.roles?.key;
   if (!isRoleKey(roleKey)) throw new Error("Membership has an unknown role");
 
@@ -85,11 +91,12 @@ export const requireOffice = cache(async () => {
   }
 
   const [{ data: org, error: orgError }, { data: businesses, error: bizError }, { data: profile }, { data: featureRows }] = await Promise.all([
-    supabase.from("organisations").select("id, name, slug, data_region, branding, settings, plan_id").eq("id", membership.org_id).single<Organisation>(),
+    supabase.from("organisations").select("id, name, slug, data_region, branding, settings, plan_id, features").eq("id", membership.org_id).single<Organisation>(),
     supabase.from("businesses").select("id, name, slug, sector, status, focus_areas, settings").eq("org_id", membership.org_id).neq("status", "archived").order("name").returns<Business[]>(),
     supabase.from("profiles").select("full_name, timezone").eq("id", user.id).single<{ full_name: string | null; timezone: string }>(),
     supabase.from("member_features").select("feature").eq("membership_id", membership.id).returns<{ feature: Feature }[]>(),
   ]);
+  const { data: platformAdmin } = await supabase.rpc("am_platform_admin");
   if (orgError || !org) throw new Error(`Could not load organisation: ${orgError?.message ?? "not found"}`);
   if (bizError) throw new Error(`Could not load businesses: ${bizError.message}`);
 
@@ -98,19 +105,24 @@ export const requireOffice = cache(async () => {
   const permissions = new Set<Permission>(ROLES[roleKey].permissions);
   // Owners and executives always have the private features; others only what they were given.
   const allFeatures = permissions.has("org.owner") || permissions.has("decisions.approve");
-  const features = new Set<Feature>(allFeatures ? FEATURES.map((f) => f.key) : (featureRows ?? []).map((r) => r.feature));
+  // The company must have the feature switched on (null: all); then the person must have it.
+  const offered = new Set<Feature>(FEATURES.map((f) => f.key).filter((k) => !org.features || org.features.includes(k)));
+  const features = new Set<Feature>((allFeatures ? FEATURES.map((f) => f.key) : (featureRows ?? []).map((r) => r.feature)).filter((k) => offered.has(k)));
 
   return {
     ...session,
     org,
     membership: { id: membership.id, title: membership.title, role: roleKey as RoleKey },
-    otherOrganisations: memberships.filter((m) => m.org_id !== membership.org_id).map((m) => m.org_id),
+    otherOrganisations: usable.filter((m) => m.org_id !== membership.org_id).map((m) => m.org_id),
     /** Every organisation the user belongs to (names are hidden by RLS until MFA where the role needs it). */
-    organisations: memberships.map((m) => ({ id: m.org_id, name: m.organisations?.name ?? "Organisation" })),
+    organisations: usable.map((m) => ({ id: m.org_id, name: m.organisations?.name ?? "Organisation" })),
     profile: { fullName: profile?.full_name || user.email, timezone: profile?.timezone || org.settings.timezone || "Africa/Nairobi" },
     permissions,
     can: (p: Permission) => permissions.has(p),
     has: (f: Feature) => features.has(f),
+    /** Part of the company's plan, so it can be asked for even when this person doesn't have it. */
+    offers: (f: Feature) => offered.has(f),
+    platformAdmin: platformAdmin === true,
     businesses: businesses ?? [],
     selectedBusiness,
   };
@@ -130,7 +142,7 @@ export async function requireRecentMfa(office: Office, returnTo: string, minutes
 }
 
 export function requireFeature(office: Office, feature: Feature) {
-  if (!office.has(feature)) redirect(`/today?error=${encodeURIComponent("That part of the office has not been shared with you.")}`);
+  if (!office.has(feature)) redirect(`/access?feature=${feature}`);
 }
 
 export function requirePermission(office: Office, permission: Permission, returnTo = "/today") {
