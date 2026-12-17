@@ -132,6 +132,24 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
       ].filter(Boolean), undefined, `To reply, answer this email.`);
       break;
     }
+    case "task_assigned":
+    case "task_update": {
+      const due = p.due_date ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${p.due_date}T12:00:00Z`)) : "";
+      const status = String(p.status ?? "open").replace(/_/g, " ");
+      const assigned = e.kind === "task_assigned";
+      subject = assigned ? `Task for you: ${p.title}` : `Update on: ${p.title} (${status})`;
+      html = layout(String(p.business || org), [
+        `Dear ${esc(p.recipient_name || "colleague")},`,
+        assigned
+          ? `${esc(p.sender_name || org)} has given you a task${p.business ? ` for ${esc(p.business)}` : ""}.`
+          : `${esc(p.sender_name || "Your colleague")} has updated a task. It is now <strong>${esc(status)}</strong>.`,
+        `<strong>${esc(p.title)}</strong>${p.priority === "high" || p.priority === "critical" ? ` · ${esc(String(p.priority).replace(/^./, (c) => c.toUpperCase()))} priority` : ""}${due ? ` · Due ${esc(due)}` : ""}`,
+        assigned && p.description ? esc(p.description).replace(/\n/g, "<br>") : "",
+        p.note ? `${assigned ? "Note" : "Their update"}: ${esc(p.note).replace(/\n/g, "<br>")}` : "",
+      ].filter(Boolean), { href: `${APP_URL}/tasks/${p.task_id}`, label: assigned ? "Open the task" : "See the task" },
+        assigned ? "Update its status and report back from the task page." : undefined);
+      break;
+    }
     default:
       throw new Error(`Unknown email kind ${e.kind}`);
   }
