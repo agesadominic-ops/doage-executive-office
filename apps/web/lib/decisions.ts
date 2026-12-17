@@ -24,6 +24,7 @@ export const DECISION_STATUSES = {
   rejected: { label: "Rejected", tone: "bad" },
   deferred: { label: "Deferred", tone: "warn" },
   withdrawn: { label: "Withdrawn", tone: "neutral" },
+  noted: { label: "Done", tone: "good" },
 } as const;
 export type DecisionStatus = keyof typeof DECISION_STATUSES;
 
@@ -58,4 +59,25 @@ export function tally(opinions: Array<{ stance: Stance; recommended_option: numb
   const top = Math.max(0, ...votes);
   const leading = top === 0 ? null : votes.filter((v) => v === top).length > 1 ? null : votes.indexOf(top);
   return { votes, stances, leading };
+}
+
+/** A short title from the first line of what someone wrote: up to 80 characters, cut at a word. */
+export function titleFrom(text: string) {
+  const first = text.trim().split(/\r?\n/).find((l) => l.trim().length > 0)?.trim() ?? "";
+  const sentence = first.split(/(?<=[.?!])\s/)[0] ?? first;
+  const line = sentence.length >= 3 ? sentence : first;
+  if (line.length <= 80) return line.length >= 3 ? line : "Request for the committee";
+  const cut = line.slice(0, 80);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 40 ? cut.slice(0, space) : cut).replace(/[,;:\s]+$/, "")}…`;
+}
+
+/** When the committee's next scheduled review runs, in Nairobi time. */
+export function nextReview(now = new Date()) {
+  const slots = [[3, 43], [9, 43], [14, 43]]; // UTC; 06:43, 12:43 and 17:43 in Nairobi
+  for (const [h, m] of slots) {
+    const t = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), h!, m!));
+    if (t > now) return t;
+  }
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 3, 43));
 }
