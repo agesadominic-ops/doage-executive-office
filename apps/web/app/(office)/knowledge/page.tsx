@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Lightbulb, Lock, Search, Sparkles, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Lightbulb, Lock, Search, Sparkles, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -98,7 +98,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
                 {docs.map((d) => (
                   <li key={d.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                     <div className="min-w-0 flex-1">
-                      <a href={`/knowledge/files/${d.id}`} className="flex items-center gap-2 font-medium text-ink hover:underline">
+                      <a href={`/knowledge/files/${d.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 font-medium text-ink hover:underline">
                         <FileText size={16} className="text-gold-600" /> {d.title}
                       </a>
                       {d.summary || d.description ? <p className="mt-1 line-clamp-2 text-sm text-muted">{d.summary ?? d.description}</p> : null}
@@ -109,6 +109,13 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
                         {d.visibility === "private" ? <span className="inline-flex items-center gap-1"><Lock size={12} /> Only you</span> : null}
                         {d.summary ? <Badge tone="gold">AI summary</Badge> : null}
                         {d.tags.map((t) => <span key={t}>#{t}</span>)}
+                      </p>
+                      <p className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
+                        <a href={`/knowledge/files/${d.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-navy-700 hover:underline"><Eye size={12} /> View</a>
+                        <a href={`/knowledge/files/${d.id}?download=1`} className="inline-flex items-center gap-1 text-navy-700 hover:underline"><Download size={12} /> Download</a>
+                        {d.uploaded_by === office.user.id || (d.business_id && editable.has(d.business_id)) || office.can("audit.read") ? (
+                          <Link href={`/knowledge/files/${d.id}/activity`} className="inline-flex items-center gap-1 text-navy-700 hover:underline"><Users size={12} /> Who opened it</Link>
+                        ) : null}
                       </p>
                     </div>
                     {d.uploaded_by === office.user.id || (d.business_id && editable.has(d.business_id)) ? (
