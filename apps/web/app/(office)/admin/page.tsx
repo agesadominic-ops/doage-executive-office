@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { FEATURES, requireOffice } from "@/lib/context";
 import { formatDate } from "@/lib/utils";
-import { reviewOrganisation } from "./actions";
+import { reviewOrganisation, saveLimits } from "./actions";
 
 export const metadata = { title: "Sign-ups and companies" };
 
@@ -13,10 +13,51 @@ type Org = {
   owner_name: string | null; owner_email: string | null; members: number; invitations_open: number; businesses: number;
 };
 
+type Usage = { org_id: string; limits: Record<string, number>; usage: Record<string, number> };
+
+const LIMITS = [
+  { key: "seats", label: "People", hint: "members plus open invitations" },
+  { key: "storage_mb", label: "Files (MB)", hint: "documents and decision attachments" },
+  { key: "reviews_month", label: "AI reviews a month", hint: "matters sent to the committee" },
+] as const;
+
+function LimitsForm({ u }: { u?: Usage }) {
+  const limits = u?.limits ?? {};
+  const usage = u?.usage ?? {};
+  const set = LIMITS.filter((l) => limits[l.key] != null).length;
+  return (
+    <details className="mt-3 rounded-xl border border-line/70 bg-ivory-50/60 px-3 py-2 text-sm">
+      <summary className="cursor-pointer select-none font-medium text-navy-900">
+        Usage and limits {set ? <Badge tone="neutral">{set} set</Badge> : <span className="text-xs font-normal text-muted">(no limits)</span>}
+      </summary>
+      <form action={saveLimits} className="mt-3 space-y-3">
+        <input type="hidden" name="org_id" value={u?.org_id ?? ""} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          {LIMITS.map((l) => {
+            const used = Number(usage[l.key] ?? 0);
+            const max = limits[l.key];
+            const full = max != null && used >= max;
+            return (
+              <label key={l.key} className="space-y-1">
+                <span className="block text-xs font-medium text-ink">{l.label}</span>
+                <input type="number" min={l.key === "reviews_month" ? 0 : 1} name={l.key} defaultValue={max ?? ""} placeholder="No limit"
+                  className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm focus:border-gold-500 focus:outline-none focus:ring-4 focus:ring-gold-100" />
+                <span className={`block text-xs ${full ? "font-medium text-danger" : "text-muted"}`}>Using {used}{max != null ? ` of ${max}` : ""} · {l.hint}</span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted">Leave a box empty for no limit. Limits only stop new use; nothing already there is removed.</p>
+        <Button type="submit" size="sm" variant="outline">Save limits</Button>
+      </form>
+    </details>
+  );
+}
+
 const TONE: Record<string, "good" | "warn" | "bad" | "neutral"> = { active: "good", pending: "warn", suspended: "bad", declined: "neutral", closed: "neutral" };
 const LABEL: Record<string, string> = { active: "Approved", pending: "Waiting for you", suspended: "Paused", declined: "Declined", closed: "Closed" };
 
-function OrgCard({ o, tz, own }: { o: Org; tz: string; own: boolean }) {
+function OrgCard({ o, tz, own, u }: { o: Org; tz: string; own: boolean; u?: Usage }) {
   return (
     <li className="py-4">
       <form action={reviewOrganisation} className="space-y-3">
@@ -47,6 +88,7 @@ function OrgCard({ o, tz, own }: { o: Org; tz: string; own: boolean }) {
           {o.status === "active" && !own ? <Button type="submit" name="status" value="suspended" size="sm" variant="ghost" className="text-danger">Pause access</Button> : null}
         </div>
       </form>
+      {o.status === "active" || o.status === "suspended" ? <LimitsForm u={u} /> : null}
     </li>
   );
 }
@@ -55,7 +97,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const query = await searchParams;
   const office = await requireOffice();
   if (!office.platformAdmin) redirect("/today");
-  const { data, error } = await office.supabase.rpc("admin_organisations");
+  const [{ data, error }, { data: usageRows }] = await Promise.all([
+    office.supabase.rpc("admin_organisations"),
+    office.supabase.rpc("admin_usage"),
+  ]);
+  const usage = new Map(((usageRows ?? []) as Usage[]).map((u) => [u.org_id, u]));
   const orgs = (data ?? []) as Org[];
   const pending = orgs.filter((o) => o.status === "pending");
   const others = orgs.filter((o) => o.status !== "pending");
@@ -98,7 +144,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <Card>
         <CardHeader title="All companies" />
         <CardBody>
-          {others.length ? <ul className="divide-y divide-line/60">{others.map((o) => <OrgCard key={o.org_id} o={o} tz={tz} own={o.org_id === office.org.id} />)}</ul> : <EmptyState title="No companies yet" />}
+          {others.length ? <ul className="divide-y divide-line/60">{others.map((o) => <OrgCard key={o.org_id} o={o} tz={tz} own={o.org_id === office.org.id} u={usage.get(o.org_id)} />)}</ul> : <EmptyState title="No companies yet" />}
         </CardBody>
       </Card>
     </div>
