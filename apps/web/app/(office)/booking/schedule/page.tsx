@@ -29,6 +29,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     .limit(50)
     .returns<Invite[]>();
   const upcoming = data ?? [];
+  const { count: senders } = await office.supabase.from("mail_accounts").select("id", { count: "exact", head: true })
+    .eq("org_id", office.org.id).eq("sends_system_mail", true);
   const businessName = new Map(office.businesses.map((b) => [b.id, b.name]));
 
   return (
@@ -43,6 +45,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
+
+      {!senders ? (
+        <Notice tone="error">
+          No sending mailbox is chosen yet, so invites will wait and not go out. Choose one under{" "}
+          <Link href="/settings/mail" className="underline">Settings, Mail accounts</Link>, then invites already waiting are sent within a few minutes.
+        </Notice>
+      ) : null}
 
       {allowed ? (
         <Card>
