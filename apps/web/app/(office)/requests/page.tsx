@@ -64,10 +64,13 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Team</p>
-        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Leave and expenses</h1>
-        <p className="mt-1 text-sm text-muted">Ask for time off or claim an expense with a photo of the receipt. You&apos;ll be told as soon as it&apos;s decided.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Team</p>
+          <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Leave and expenses</h1>
+          <p className="mt-1 text-sm text-muted">Ask for time off or claim an expense with a photo of the receipt. You&apos;ll be told as soon as it&apos;s decided.</p>
+        </div>
+        <a href="/export/requests" download className="text-sm font-medium text-navy-700 underline">Download Excel</a>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}

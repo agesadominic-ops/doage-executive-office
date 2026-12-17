@@ -44,7 +44,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Projects</h1>
           <p className="mt-1 text-sm text-muted">Every project across your businesses, with its open issues and who is handling them.</p>
         </div>
-        <a href="#new" className="text-sm font-medium text-navy-700 underline">New project</a>
+        <div className="flex gap-4">
+          <a href="/export/issues" download className="text-sm font-medium text-navy-700 underline">Download Excel</a>
+          <a href="#new" className="text-sm font-medium text-navy-700 underline">New project</a>
+        </div>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}

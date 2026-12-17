@@ -73,7 +73,10 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
           <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Sales pipeline</h1>
           <p className="mt-1 text-sm text-muted">Every client and deal across your businesses, with the next step and when to follow up.</p>
         </div>
-        <a href="#add" className="text-sm font-medium text-navy-700 underline">Add a deal</a>
+        <div className="flex gap-4">
+          <a href="/export/deals" download className="text-sm font-medium text-navy-700 underline">Download Excel</a>
+          <a href="#add" className="text-sm font-medium text-navy-700 underline">Add a deal</a>
+        </div>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
