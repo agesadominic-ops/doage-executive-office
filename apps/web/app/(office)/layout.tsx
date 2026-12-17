@@ -141,7 +141,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           { href: "/today", label: "Today", icon: <LayoutDashboard size={22} /> },
           { href: "/matters", label: "Matters", icon: <Inbox size={22} />, badge: repliesOwed },
           { href: "/mail", label: "Mail", icon: <Mail size={22} /> },
-          { href: "/office", label: "Office", icon: <NotebookPen size={22} /> },
+          { href: "/tasks", label: "Tasks", icon: <ListChecks size={22} />, badge: myTasks },
         ]}
         sections={sections}
         more={<Menu size={22} />}

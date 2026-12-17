@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Circle } from "lucide-react";
+import { Bot, CalendarPlus, CheckCircle2, Circle, Gavel, Mic, Send, Upload } from "lucide-react";
 import { daysWaiting, isOverdue, matterUrgency, todayIn } from "@doage/core";
 import { AgendaList, type AgendaRow } from "@/components/office/agenda-list";
 import { COMMITMENT_COLUMNS, CommitmentList, type CommitmentRow } from "@/components/office/commitment-list";
@@ -111,6 +111,21 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">{greeting(tz)}, {office.profile.fullName.split(" ")[0]}</h1>
         <p className="mt-1 text-sm text-muted">{office.selectedBusiness ? `Showing ${office.selectedBusiness.name}.` : `Across ${office.businesses.length} businesses.`}</p>
       </div>
+      <nav aria-label="Quick actions" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {[
+          { href: "/tasks", label: "Delegate a task", icon: <Send size={16} /> },
+          { href: "/meetings/record", label: "Record a meeting", icon: <Mic size={16} /> },
+          { href: "/booking/schedule", label: "Schedule a meeting", icon: <CalendarPlus size={16} /> },
+          { href: "/decisions", label: "Something on my mind", icon: <Gavel size={16} /> },
+          { href: "/agents", label: "Ask a director", icon: <Bot size={16} /> },
+          { href: "/knowledge", label: "Upload a document", icon: <Upload size={16} /> },
+        ].map((a) => (
+          <Link key={a.href} href={a.href}
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium text-navy-900 shadow-sm hover:border-gold-500 active:bg-ivory-100">
+            <span className="text-gold-600">{a.icon}</span>{a.label}
+          </Link>
+        ))}
+      </nav>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
       {urgentWarnings ? (
