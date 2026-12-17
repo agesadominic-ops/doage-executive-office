@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isLogoUrl } from "@/lib/logos";
 import { notFound } from "next/navigation";
 import { Clock, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { bookMeeting } from "../actions";
 
 type PublicPage = {
-  title: string; intro: string | null; timezone: string; slug: string; business: string | null;
+  title: string; intro: string | null; timezone: string; slug: string; business: string | null; organisation?: string; logo_url?: string | null;
   types: Array<{ id: string; name: string; description: string | null; duration_min: number; location: string; requires_approval: boolean }>;
 };
 
@@ -49,6 +50,10 @@ export default async function PublicBookingPage({ params, searchParams }: Params
   return (
     <div className="space-y-6">
       <div className="text-center">
+        {page.logo_url && isLogoUrl(page.logo_url) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={page.logo_url} alt={page.business ?? page.organisation ?? "Logo"} className="mx-auto mb-4 max-h-16 w-auto max-w-[220px] object-contain" />
+        ) : null}
         {page.business ? <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">{page.business}</p> : null}
         <h1 className="text-3xl font-semibold text-navy-900">{page.title}</h1>
         {page.intro ? <p className="mx-auto mt-2 max-w-lg whitespace-pre-line text-sm text-muted">{page.intro}</p> : null}

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { Badge, EmptyState } from "@/components/ui/card";
 import { formatDate, formatMoney } from "@/lib/utils";
@@ -53,6 +54,8 @@ export function RecordTable({ spec, rows, business, canEdit, onChangeState, onDe
                       </select>
                       <button type="submit" className="h-10 sm:h-8 rounded-md border border-line px-2 text-xs hover:bg-navy-50">Save</button>
                     </form>
+                  ) : spec.key === "projects" && c === spec.title ? (
+                    <Link href={`/projects/${row.id}`} className="font-medium text-navy-700 underline-offset-2 hover:underline">{cell(spec, row, c)}</Link>
                   ) : (
                     cell(spec, row, c)
                   )}

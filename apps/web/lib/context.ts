@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 export const ORG_COOKIE = "doage_org";
 export const BUSINESS_COOKIE = "doage_business";
 
-export type Business = { id: string; name: string; slug: string; sector: string | null; status: string; focus_areas: string[] };
+export type Business = { id: string; name: string; slug: string; sector: string | null; status: string; focus_areas: string[]; settings?: { logo_url?: string | null } | null };
 export type Organisation = {
   id: string;
   name: string;
@@ -77,7 +77,7 @@ export const requireOffice = cache(async () => {
 
   const [{ data: org, error: orgError }, { data: businesses, error: bizError }, { data: profile }] = await Promise.all([
     supabase.from("organisations").select("id, name, slug, data_region, branding, settings, plan_id").eq("id", membership.org_id).single<Organisation>(),
-    supabase.from("businesses").select("id, name, slug, sector, status, focus_areas").eq("org_id", membership.org_id).neq("status", "archived").order("name").returns<Business[]>(),
+    supabase.from("businesses").select("id, name, slug, sector, status, focus_areas, settings").eq("org_id", membership.org_id).neq("status", "archived").order("name").returns<Business[]>(),
     supabase.from("profiles").select("full_name, timezone").eq("id", user.id).single<{ full_name: string | null; timezone: string }>(),
   ]);
   if (orgError || !org) throw new Error(`Could not load organisation: ${orgError?.message ?? "not found"}`);

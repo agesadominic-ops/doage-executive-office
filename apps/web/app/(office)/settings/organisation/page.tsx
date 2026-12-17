@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { requireOffice } from "@/lib/context";
 import { labelFor } from "@/lib/portfolio";
-import { updateOrganisation, updateProfile } from "./actions";
+import { LogoForm } from "@/components/office/logo-form";
+import { removeOrgLogo, updateOrganisation, updateProfile, uploadOrgLogo } from "./actions";
 
 export const metadata = { title: "Organisation" };
 
@@ -48,6 +49,13 @@ export default async function OrganisationPage({ searchParams }: { searchParams:
               <Field label="Default time zone" htmlFor="org-tz"><Select id="org-tz" name="timezone" defaultValue={orgZone}>{ZONES.map((z) => <option key={z}>{z}</option>)}</Select></Field>
               <Button type="submit">Save organisation</Button>
             </form>
+          ) : null}
+          {canAdmin ? (
+            <div className="border-t border-line pt-4">
+              <p className="mb-2 text-sm font-medium text-navy-900">Organisation logo</p>
+              <LogoForm label="Organisation" current={office.org.branding?.logo_url} upload={uploadOrgLogo} remove={removeOrgLogo} />
+              <p className="mt-2 text-xs text-muted">Shown in the menu, on booking pages without a business, and at the top of emails the system sends. Each business can have its own logo on its page.</p>
+            </div>
           ) : null}
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
             <div><dt className="text-muted">Data region</dt><dd>{office.org.data_region === "unconfirmed" ? <Badge tone="warn">To be confirmed</Badge> : office.org.data_region}</dd></div>

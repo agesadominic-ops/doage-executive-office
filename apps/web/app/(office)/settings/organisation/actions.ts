@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { done, explain, fail, str } from "@/lib/actions";
 import { requireOffice, requirePermission } from "@/lib/context";
+import { storeLogo } from "@/lib/logo-upload";
 
 const BACK = "/settings/organisation";
 
@@ -33,4 +34,24 @@ export async function updateProfile(form: FormData) {
   if (error) fail(BACK, explain(error));
   revalidatePath("/", "layout");
   done(BACK, "Your profile was updated.");
+}
+
+export async function uploadOrgLogo(form: FormData) {
+  const office = await requireOffice();
+  requirePermission(office, "org.admin", BACK);
+  const stored = await storeLogo(office, form, { kind: "org" });
+  if ("error" in stored) fail(BACK, stored.error);
+  const { error } = await office.supabase.from("organisations").update({ branding: { ...office.org.branding, logo_url: stored.url } }).eq("id", office.org.id);
+  if (error) fail(BACK, explain(error));
+  revalidatePath("/", "layout");
+  done(BACK, "Logo updated. It now shows in the app, on booking pages and in emails.");
+}
+
+export async function removeOrgLogo() {
+  const office = await requireOffice();
+  requirePermission(office, "org.admin", BACK);
+  const { error } = await office.supabase.from("organisations").update({ branding: { ...office.org.branding, logo_url: null } }).eq("id", office.org.id);
+  if (error) fail(BACK, explain(error));
+  revalidatePath("/", "layout");
+  done(BACK, "Logo removed.");
 }
