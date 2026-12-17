@@ -3,7 +3,7 @@
 export type CalendarFile = { method: "PUBLISH" | "REQUEST" | "CANCEL"; content: string; filename: string };
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const text = (v: unknown) => String(v ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const text = (v: unknown) => String(v ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 /** Folds lines longer than 75 octets, as RFC 5545 asks. */
 function fold(line: string) {
