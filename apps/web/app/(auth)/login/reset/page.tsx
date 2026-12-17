@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+import { PasswordInput } from "@/components/ui/password-input";
 import { getSession } from "@/lib/context";
 import { setNewPassword } from "../actions";
 
@@ -25,10 +26,10 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
       {params.error ? <Notice tone="error">{params.error}</Notice> : null}
       <form action={setNewPassword} className="space-y-4">
         <Field label="New password" htmlFor="password">
-          <Input id="password" name="password" type="password" autoComplete="new-password" minLength={12} required />
+          <PasswordInput id="password" name="password" autoComplete="new-password" minLength={12} required />
         </Field>
         <Field label="Type it again" htmlFor="confirm">
-          <Input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={12} required />
+          <PasswordInput id="confirm" name="confirm" autoComplete="new-password" minLength={12} required />
         </Field>
         <Button type="submit" className="w-full" size="lg">Save new password</Button>
       </form>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
+import { PasswordInput } from "@/components/ui/password-input";
 import { isMfaFresh, requireOffice } from "@/lib/context";
 import { formatDateTime } from "@/lib/utils";
 import { addMailAccount, changeMailPassword, removeMailAccount, setBusinessSender, setMailAccountBusiness, setMailAccountStatus, setSystemSender } from "./actions";
@@ -98,7 +99,7 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
                       <form action={changeMailPassword} className="flex flex-wrap items-end gap-2">
                         <input type="hidden" name="id" value={a.id} />
                         <Field label="New password" htmlFor={`pw-${a.id}`}>
-                          <Input id={`pw-${a.id}`} name="password" type="password" autoComplete="new-password" required />
+                          <PasswordInput id={`pw-${a.id}`} name="password" autoComplete="new-password" required />
                         </Field>
                         <Button type="submit" variant="outline">Update password</Button>
                       </form>
@@ -204,7 +205,7 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
                 <Field label="Email address" htmlFor="email"><Input id="email" name="email" type="email" required placeholder="dkavugwi@doage.co.ke" /></Field>
                 <Field label="Label (optional)" htmlFor="label"><Input id="label" name="label" placeholder="e.g. DOAGE main" maxLength={80} /></Field>
                 <Field label="Password" htmlFor="password" hint="Typed here only. It is never shown again.">
-                  <Input id="password" name="password" type="password" required autoComplete="new-password" />
+                  <PasswordInput id="password" name="password" required autoComplete="new-password" />
                 </Field>
                 <Field label="Username (optional)" htmlFor="username" hint="Usually the full email address."><Input id="username" name="username" /></Field>
                 <Field label="Incoming server (IMAP)" htmlFor="imap_host"><Input id="imap_host" name="imap_host" placeholder="mail.doage.co.ke" /></Field>

@@ -64,9 +64,10 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
     case "password_reset":
       subject = "Reset your DOAGE Executive Office password";
       html = layout(org, [`Dear ${esc(p.name || "colleague")},`,
-        "Someone asked to reset the password for your DOAGE Executive Office account. Choose a new password with the button below."],
+        "Someone asked to reset the password for your DOAGE Executive Office account. Choose a new password with the button below.",
+        ...(p.code ? [`Or go to the sign-in page, choose <strong>Forgot password?</strong> then <strong>Enter it</strong>, and type this code:<br><span style="font-size:26px;letter-spacing:6px;font-weight:600">${esc(p.code)}</span>`] : [])],
         { href: String(p.link), label: "Choose a new password" },
-        "The link works once and expires in one hour. If you did not ask for this, ignore this email: your password stays the same.");
+        "The link and code work once and expire in one hour. Only the newest reset email works. If you did not ask for this, ignore this email: your password stays the same.");
       break;
     case "booking_received":
       subject = `Request received: ${p.meeting} on ${when(p)}`;
@@ -163,7 +164,7 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
   return { subject, html, text: strip(html) };
 }
 
-/** A one-time password reset link, made at sending time so it is never stored. */
+/** A one-time password reset link and code, made at sending time so they are never stored. */
 async function resetLink(email: string) {
   const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -176,7 +177,9 @@ async function resetLink(email: string) {
   const body = await res.json();
   const hashed = body.hashed_token ?? body.properties?.hashed_token;
   if (!hashed) throw new Error("Could not make a reset link");
-  return `${APP_URL}/auth/confirm?token_hash=${encodeURIComponent(hashed)}&type=recovery&next=${encodeURIComponent("/login/reset")}`;
+  const code = body.email_otp ?? body.properties?.email_otp ?? null;
+  // The link opens a page with a button, so a mail scanner opening it does not use it up.
+  return { link: `${APP_URL}/auth/confirm?token_hash=${encodeURIComponent(hashed)}&type=recovery&next=${encodeURIComponent("/login/reset")}`, code };
 }
 
 async function authorised(req: Request) {
@@ -206,7 +209,7 @@ async function run() {
       }
       const sender = transports.get(key);
       if (!sender) throw new Error("No sending mailbox chosen yet. Choose one in Mail accounts.");
-      if (e.kind === "password_reset") e.payload = { ...e.payload, link: await resetLink(e.to_address) };
+      if (e.kind === "password_reset") e.payload = { ...e.payload, ...(await resetLink(e.to_address)) };
       const msg = render(e, sender.org, sender.logo);
       const ics = calendarFileFor(e.kind, e.payload);
       await sender.t.sendMail({ from: sender.from, to: e.to_address, subject: msg.subject, text: msg.text, html: msg.html,
