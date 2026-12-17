@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { CalendarClock, ExternalLink, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarPlus, ExternalLink, Trash2 } from "lucide-react";
 import { slugify } from "@doage/core";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { COMMON_TIMEZONES, WEEKDAYS, formatWhen, zoneLabel } from "@/lib/booking";
@@ -54,11 +54,14 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Executive Booking</p>
         <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Booking pages</h1>
         <p className="mt-1 text-sm text-muted">Let people request a meeting at times you choose. Requests wait for your confirmation unless you say otherwise.</p>
+        <Link href="/booking/schedule" className={`mt-3 ${buttonVariants()}`}>
+          <CalendarPlus size={16} /> Schedule a meeting
+        </Link>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
       <Notice>
-        Guests get emails when they book and when you confirm, decline or cancel, sent from the mailbox chosen under Mail accounts. Your Google or Outlook calendar isn&apos;t checked yet, so add busy times below.
+        Guests get emails when they book and when you confirm, decline or cancel, sent from the mailbox chosen under Mail accounts. Times when your <Link href="/settings/calendars" className="underline">connected calendars</Link> show you busy are never offered. You can also add busy times below.
       </Notice>
 
       {pages.length > 1 ? (

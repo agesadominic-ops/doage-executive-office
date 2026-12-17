@@ -1,4 +1,4 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays } from "lucide-react";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { NavLink } from "@/components/office/nav-link";
@@ -38,6 +38,7 @@ export default async function OfficeLayout({ children }: { children: React.React
     { title: "Administration", links: [
       ...(office.can("members.manage") ? [{ href: "/settings/team", label: "Team and access", icon: <Users size={i} /> }] : []),
       { href: "/settings/mail", label: "Mail accounts", icon: <AtSign size={i} /> },
+      { href: "/settings/calendars", label: "Calendars", icon: <CalendarDays size={i} /> },
       { href: "/settings/organisation", label: "Organisation", icon: <Settings size={i} /> },
       { href: "/settings/security", label: "Security", icon: <KeyRound size={i} /> },
       ...(office.can("audit.read") ? [{ href: "/settings/audit", label: "Audit log", icon: <ScrollText size={i} /> }] : []),
@@ -72,6 +73,7 @@ export default async function OfficeLayout({ children }: { children: React.React
           <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Administration</p>
           {office.can("members.manage") ? <NavLink href="/settings/team"><Users size={16} /> Team and access</NavLink> : null}
           <NavLink href="/settings/mail"><AtSign size={16} /> Mail accounts</NavLink>
+          <NavLink href="/settings/calendars"><CalendarDays size={16} /> Calendars</NavLink>
           <NavLink href="/settings/organisation"><Settings size={16} /> Organisation</NavLink>
           <NavLink href="/settings/security"><KeyRound size={16} /> Security</NavLink>
           {office.can("audit.read") ? <NavLink href="/settings/audit"><ScrollText size={16} /> Audit log</NavLink> : null}
