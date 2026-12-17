@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Field, Textarea } from "@/components/ui/field";
-import { requireOffice } from "@/lib/context";
+import { requireFeature, requireOffice } from "@/lib/context";
 import { AGENT_TASK_STATUSES, isAgentKey, type AgentTaskStatus } from "@/lib/agents";
 import { formatDateTime } from "@/lib/utils";
 import { updateAgent } from "../actions";
@@ -18,6 +18,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
   const [{ key }, query] = await Promise.all([params, searchParams]);
   if (!isAgentKey(key)) notFound();
   const office = await requireOffice();
+  requireFeature(office, "agents");
   const tz = office.profile.timezone;
   const [{ data: agent }, { data: tasks }] = await Promise.all([
     office.supabase.from("agents").select("key, name, mandate, instructions, business_ids, enabled").eq("org_id", office.org.id).eq("key", key).maybeSingle<Agent>(),

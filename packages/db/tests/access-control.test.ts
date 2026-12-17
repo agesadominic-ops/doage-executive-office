@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { addMember, asUser, connect, createBusiness, createOrg, createUser, probe, type Session } from "./helpers";
+import { addMember, asUser, connect, createBusiness, createOrg, createUser, grantFeature, probe, type Session } from "./helpers";
 
 let pool: pg.Pool;
 let ownerA: Session, ownerB: Session, member: Session, viewer: Session, assistant: Session, admin: Session, outsider: Session;
@@ -126,6 +126,10 @@ describe("per-business separation", () => {
   });
 
   it("keeps monthly financials to the business, one row per month and currency", async () => {
+    // Financials are private until someone is given access.
+    await expect(probe(pool, member, (c) => c.query(
+      "insert into public.financials (org_id, business_id, period, revenue) values ($1, $2, '2026-10-01', 5)", [orgA, bizX]))).rejects.toThrow(/row-level security/);
+    for (const s of [member, viewer]) await grantFeature(pool, orgA, s, "financials");
     await asUser(pool, member, (c) => c.query(
       "insert into public.financials (org_id, business_id, period, revenue, expenses, cash_balance) values ($1, $2, '2026-11-17', 1000, 400, -50)", [orgA, bizX]));
     const row = await pool.query("select period::text from public.financials where business_id = $1", [bizX]);

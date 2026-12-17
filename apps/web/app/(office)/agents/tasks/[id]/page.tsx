@@ -5,7 +5,7 @@ import { ACTION_PRIORITIES } from "@doage/core";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, Notice } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { requireOffice } from "@/lib/context";
+import { requireFeature, requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { labelFor } from "@/lib/portfolio";
 import { AGENT_TASK_STATUSES, nextReview, readRecommendations, readTextList, type AgentTaskStatus } from "@/lib/agents";
@@ -25,6 +25,7 @@ export default async function AgentTaskPage({ params, searchParams }: { params: 
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const office = await requireOffice();
+  requireFeature(office, "agents");
   const tz = office.profile.timezone;
   const { data: t } = await office.supabase.from("agent_tasks").select("*").eq("id", id).maybeSingle<Task>();
   if (!t) notFound();

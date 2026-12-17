@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Radar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, EmptyState, Notice } from "@/components/ui/card";
-import { requireOffice } from "@/lib/context";
+import { requireFeature, requireOffice } from "@/lib/context";
 import { CATEGORIES, IMPORTANCE, SIGNAL_STATUSES, SOURCE_NAMES, sortSignals, sourceLink, type Category, type Importance, type SignalStatus, type SourceType } from "@/lib/radar";
 import { formatDate } from "@/lib/utils";
 import { refreshRadar, setSignalStatus, signalToTask } from "./actions";
@@ -25,6 +25,7 @@ const TABS = [
 export default async function RadarPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   const office = await requireOffice();
+  requireFeature(office, "radar");
   const tab = TABS.find((t) => t[0] === query.tab) ?? TABS[0];
   const back = tab[0] === "warnings" ? "/radar" : `/radar?tab=${tab[0]}`;
 

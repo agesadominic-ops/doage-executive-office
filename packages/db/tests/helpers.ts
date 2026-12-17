@@ -79,3 +79,11 @@ export async function createBusiness(pool: pg.Pool, owner: Session, orgId: strin
     return r.rows[0].id as string;
   });
 }
+
+/** Gives someone one of the private features (committee, agents, radar, financials). */
+export async function grantFeature(pool: pg.Pool, orgId: string, user: Session, feature: string) {
+  await pool.query(
+    "insert into public.member_features (membership_id, org_id, feature) select id, org_id, $3 from public.memberships where org_id = $1 and user_id = $2 on conflict do nothing",
+    [orgId, user.userId, feature],
+  );
+}

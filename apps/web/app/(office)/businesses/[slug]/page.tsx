@@ -30,7 +30,8 @@ export default async function BusinessPage({ params, searchParams }: Params) {
   const office = await requireOffice();
   const business = office.businesses.find((b) => b.slug === slug);
   if (!business) notFound();
-  const tab = query.tab && isEntityKey(query.tab) ? query.tab : "overview";
+  const tabs = ENTITY_KEYS.filter((k) => k !== "financials" || office.has("financials"));
+  const tab = query.tab && isEntityKey(query.tab) && tabs.includes(query.tab) ? query.tab : "overview";
 
   // The edit check runs in the database too; this only decides which controls to show.
   const { data: canEdit } = await office.supabase.rpc("can_edit_business_ui", { p_business: business.id });
@@ -56,7 +57,7 @@ export default async function BusinessPage({ params, searchParams }: Params) {
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}
 
       <nav className="flex flex-wrap gap-1 border-b border-line" aria-label="Business sections">
-        {(["overview", ...ENTITY_KEYS] as const).map((t) => (
+        {(["overview", ...tabs] as const).map((t) => (
           <Link
             key={t}
             href={`/businesses/${slug}${t === "overview" ? "" : `?tab=${t}`}`}
@@ -236,7 +237,7 @@ async function Overview({ businessId, focusAreas, slug }: { businessId: string; 
         </Card>
       </div>
 
-      <Card>
+      {office.has("financials") ? (<Card>
         <CardHeader
           title="Financials"
           description={latestPeriod ? `Latest month: ${formatDate(latestPeriod).replace(/^\d+ /, "")}` : "Record monthly revenue, expenses and cash to see the trend here."}
@@ -266,7 +267,7 @@ async function Overview({ businessId, focusAreas, slug }: { businessId: string; 
             </div>
           )}
         </CardBody>
-      </Card>
+      </Card>) : null}
 
       {focusAreas.length > 0 ? (
         <Card>

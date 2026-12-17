@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { addMember, asUser, connect, createBusiness, createOrg, createUser, probe, type Session } from "./helpers";
+import { addMember, asUser, connect, createBusiness, createOrg, createUser, grantFeature, probe, type Session } from "./helpers";
 
 let pool: pg.Pool;
 let owner: Session, member: Session, assistant: Session, outsider: Session;
@@ -18,6 +18,7 @@ beforeAll(async () => {
   await pool.query("insert into public.business_members (org_id, business_id, membership_id) values ($1, $2, $3)", [org, biz, m]);
   await addMember(pool, org, assistant, "assistant");
   await createOrg(pool, outsider, "agents-elsewhere");
+  for (const s of [member, assistant]) await grantFeature(pool, org, s, "agents");
 });
 
 afterAll(async () => {

@@ -4,7 +4,7 @@ import { ArrowLeft, Check, FileText, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { requireOffice } from "@/lib/context";
+import { requireFeature, requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { DECISION_STATUSES, nextReview, SEATS, STANCES, optionsToText, tally, type DecisionOption, type DecisionStatus, type Seat, type Stance } from "@/lib/decisions";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
@@ -28,6 +28,7 @@ export default async function DecisionPage({ params, searchParams }: { params: P
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const office = await requireOffice();
+  requireFeature(office, "committee");
   const tz = office.profile.timezone;
   const [{ data: d }, { data: opinionRows }, people, { data: fileRows }] = await Promise.all([
     office.supabase.from("decisions").select("*").eq("id", id).maybeSingle<Decision>(),
