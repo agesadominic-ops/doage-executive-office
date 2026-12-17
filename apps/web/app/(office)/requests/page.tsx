@@ -15,6 +15,7 @@ type Request = {
   leave_type: string | null; starts_on: string | null; ends_on: string | null; days: number | null;
   amount: number | null; currency: string | null; spent_on: string | null; category: string | null; receipt_path: string | null;
   note: string | null; decision_note: string | null; decided_at: string | null; created_at: string;
+  reminded_at: string | null; escalated_at: string | null;
 };
 
 const CURRENCIES = ["KES", "USD", "EUR", "GBP", "ZAR", "UGX", "TZS"];
@@ -30,14 +31,18 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const [people, { data: rows }] = await Promise.all([
     listPeople(office),
     office.supabase.from("staff_requests")
-      .select("id, membership_id, business_id, kind, status, leave_type, starts_on, ends_on, days, amount, currency, spent_on, category, receipt_path, note, decision_note, decided_at, created_at")
+      .select("id, membership_id, business_id, kind, status, leave_type, starts_on, ends_on, days, amount, currency, spent_on, category, receipt_path, note, decision_note, decided_at, created_at, reminded_at, escalated_at")
       .eq("org_id", office.org.id).order("created_at", { ascending: false }).limit(500).returns<Request[]>(),
   ]);
   const all = rows ?? [];
   const nameOf = (m: string) => people.find((p) => p.membershipId === m)?.name ?? "Someone";
   const bizName = (id: string | null) => (id ? office.businesses.find((b) => b.id === id)?.name ?? "" : "");
   const mine = all.filter((r) => r.membership_id === office.membership.id);
-  const pending = all.filter((r) => r.status === "pending" && r.membership_id !== office.membership.id);
+  // The super admin decides anything, their own requests included; after 3 days waiting only owners can.
+  const superAdmin = office.platformAdmin;
+  const topApprover = superAdmin || office.can("org.owner");
+  const pending = all.filter((r) => r.status === "pending" && (superAdmin || r.membership_id !== office.membership.id))
+    .sort((a, b) => Number(Boolean(b.escalated_at)) - Number(Boolean(a.escalated_at)) || a.created_at.localeCompare(b.created_at));
 
   const shown = view === "approve" ? pending : view === "mine" ? mine : [];
   const receipts = shown.filter((r) => r.receipt_path).map((r) => r.receipt_path as string);
@@ -132,9 +137,15 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                             {r.decision_note ? ` · Reply: “${r.decision_note}”` : ""}
                           </p>
                         </div>
-                        <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{STATUS_LABEL[r.status] ?? r.status}</Badge>
+                        <span className="flex flex-wrap gap-1">
+                          {r.status === "pending" && r.escalated_at ? <Badge tone="bad">{topApprover && view === "approve" ? "Escalated to you" : "Escalated to the owner"}</Badge>
+                            : r.status === "pending" && r.reminded_at ? <Badge tone="warn">Waiting over a day</Badge> : null}
+                          <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{STATUS_LABEL[r.status] ?? r.status}</Badge>
+                        </span>
                       </div>
-                      {view === "approve" ? (
+                      {view === "approve" && r.escalated_at && !topApprover ? (
+                        <p className="text-xs text-muted">This waited more than 3 days, so the owner now decides it.</p>
+                      ) : view === "approve" ? (
                         <form action={decideRequest} className="flex flex-wrap items-center gap-2">
                           <input type="hidden" name="id" value={r.id} />
                           <Input name="note" placeholder="Reply (optional)" maxLength={1000} className="h-9 max-w-xs sm:h-9" />

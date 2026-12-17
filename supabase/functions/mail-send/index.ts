@@ -199,11 +199,20 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
         "Sent on Fridays at 5 PM to owners and admins. Turn it off in Settings > Security and email.");
       break;
     }
-    case "request_submitted":
-      subject = `${p.kind === "leave" ? "Leave request" : "Expense claim"} from ${p.name}`;
-      html = layout(org, [`${esc(p.name)} asks for ${esc(p.what)}.`, p.note ? `Their note: “${esc(p.note)}”` : ""].filter(Boolean),
-        { href: `${APP_URL}/requests?view=approve`, label: "Approve or decline" }, "You get this because you manage the team.");
+    case "request_submitted": {
+      const kindLabel = p.kind === "leave" ? "Leave request" : "Expense claim";
+      const stage = p.stage === "escalated" ? "escalated" : p.stage === "reminder" ? "reminder" : null;
+      subject = stage === "escalated" ? `Escalated to you: ${kindLabel.toLowerCase()} from ${p.name}`
+        : stage === "reminder" ? `Waiting over a day: ${kindLabel.toLowerCase()} from ${p.name}` : `${kindLabel} from ${p.name}`;
+      html = layout(org, [
+        stage === "escalated" ? `${esc(p.name)} has waited more than 3 days for a decision on ${esc(p.what)}. It is now yours to approve or decline.`
+          : stage === "reminder" ? `${esc(p.name)} has waited more than a day for a decision on ${esc(p.what)}.`
+          : `${esc(p.name)} asks for ${esc(p.what)}.`,
+        p.note ? `Their note: “${esc(p.note)}”` : ""].filter(Boolean),
+        { href: `${APP_URL}/requests?view=approve`, label: "Approve or decline" },
+        stage ? "Requests go to you after one day waiting, and only you can decide them after three." : "You get this because you manage the team.");
       break;
+    }
     case "request_decided":
       subject = `${p.what} was ${p.status}`;
       html = layout(org, [`Dear ${esc(p.name)},`, `${esc(p.what)} was <strong>${esc(p.status)}</strong>.`, p.note ? `Reply: “${esc(p.note)}”` : ""].filter(Boolean),
