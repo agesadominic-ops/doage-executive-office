@@ -25,12 +25,15 @@ export default async function StrategyPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Strategy</p>
-        <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Annual strategy</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted">
-          Set the year&apos;s goals at board level, cascade them to the CEO, the executive committee and each person, and track the KPIs behind them month by month.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-600">Strategy</p>
+          <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Annual strategy</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Set the year&apos;s goals at board level, cascade them to the CEO, the executive committee and each person, and track the KPIs behind them month by month.
+          </p>
+        </div>
+        <a href="/export/targets" download className="text-sm font-medium text-navy-700 underline">Download Excel</a>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}

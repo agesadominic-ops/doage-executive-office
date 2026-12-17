@@ -56,7 +56,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <h1 className="text-3xl sm:text-4xl font-semibold text-navy-900">Tasks</h1>
           <p className="mt-1 text-sm text-muted">Hand work to your assistants and team, and see where everything stands.</p>
         </div>
-        {canDelegate ? <a href="#delegate" className="text-sm font-medium text-navy-700 underline">Delegate a task</a> : null}
+        <div className="flex gap-4">
+          <a href="/export/tasks" download className="text-sm font-medium text-navy-700 underline">Download Excel</a>
+          {canDelegate ? <a href="#delegate" className="text-sm font-medium text-navy-700 underline">Delegate a task</a> : null}
+        </div>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}

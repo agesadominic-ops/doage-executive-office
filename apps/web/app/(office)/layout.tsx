@@ -1,4 +1,4 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2, ShieldCheck, Plane, Handshake } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2, ShieldCheck, Plane, Handshake, Database } from "lucide-react";
 import Link from "next/link";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
@@ -81,6 +81,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       { href: "/settings/calendars", label: "Calendars", icon: <CalendarDays size={i} /> },
       { href: "/settings/organisation", label: "Organisation", icon: <Settings size={i} /> },
       { href: "/settings/security", label: "Security and email", icon: <KeyRound size={i} /> },
+      { href: "/settings/data", label: "Data and backups", icon: <Database size={i} /> },
       ...(office.can("audit.read") ? [{ href: "/settings/audit", label: "Audit log", icon: <ScrollText size={i} /> }] : []),
     ] },
   ].filter((section) => section.links.length > 0);
