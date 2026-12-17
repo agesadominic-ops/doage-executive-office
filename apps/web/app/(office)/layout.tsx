@@ -40,8 +40,9 @@ export default async function OfficeLayout({ children }: { children: React.React
   }
   let pendingRequests = 0;
   if (office.can("members.manage")) {
-    const { count } = await office.supabase.from("staff_requests").select("id", { count: "exact", head: true })
-      .eq("org_id", office.org.id).eq("status", "pending").neq("membership_id", office.membership.id);
+    let q = office.supabase.from("staff_requests").select("id", { count: "exact", head: true }).eq("org_id", office.org.id).eq("status", "pending");
+    if (!office.platformAdmin) q = q.neq("membership_id", office.membership.id);
+    const { count } = await q;
     pendingRequests = count ?? 0;
   }
   const i = 18;
