@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, FileText, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
-import { DECISION_STATUSES, SEATS, STANCES, optionsToText, tally, type DecisionOption, type DecisionStatus, type Seat, type Stance } from "@/lib/decisions";
+import { DECISION_STATUSES, nextReview, SEATS, STANCES, optionsToText, tally, type DecisionOption, type DecisionStatus, type Seat, type Stance } from "@/lib/decisions";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
-import { setDecisionStatus, updateDecision } from "../actions";
+import { ACCEPT, formatBytes } from "@/lib/knowledge";
+import { addDecisionFiles, setDecisionStatus, updateDecision } from "../actions";
 
 export const metadata = { title: "Decision" };
 
@@ -17,6 +18,7 @@ type Decision = {
   business_id: string | null; deadline: string | null; raised_by: string; review_requested_at: string | null; chosen_option: number | null;
   decision_note: string | null; decided_by: string | null; decided_at: string | null; created_at: string;
 };
+type FileRow = { id: string; name: string; mime: string; size_bytes: number; storage_path: string };
 type Opinion = {
   id: string; seat: Seat; stance: Stance; recommended_option: number | null; summary: string; reasoning: string | null;
   risks: string[]; questions: string[]; created_at: string;
@@ -27,13 +29,20 @@ export default async function DecisionPage({ params, searchParams }: { params: P
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const office = await requireOffice();
   const tz = office.profile.timezone;
-  const [{ data: d }, { data: opinionRows }, people] = await Promise.all([
+  const [{ data: d }, { data: opinionRows }, people, { data: fileRows }] = await Promise.all([
     office.supabase.from("decisions").select("*").eq("id", id).maybeSingle<Decision>(),
     office.supabase.from("committee_opinions").select("id, seat, stance, recommended_option, summary, reasoning, risks, questions, created_at")
       .eq("decision_id", id).order("created_at", { ascending: false }).returns<Opinion[]>(),
     listPeople(office),
+    office.supabase.from("decision_files").select("id, name, mime, size_bytes, storage_path").eq("decision_id", id).order("created_at").returns<FileRow[]>(),
   ]);
   if (!d) notFound();
+  const files = fileRows ?? [];
+  const signed = files.length
+    ? (await office.supabase.storage.from("decision-files").createSignedUrls(files.map((f) => f.storage_path), 3600)).data ?? []
+    : [];
+  const urlFor = (path: string) => signed.find((x) => x.path === path)?.signedUrl ?? null;
+  const reviewAt = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", hour: "2-digit", minute: "2-digit" }).format(nextReview());
 
   // The latest view from each seat counts; earlier rounds stay visible below.
   const all = opinionRows ?? [];
@@ -45,6 +54,7 @@ export default async function DecisionPage({ params, searchParams }: { params: P
   const canApprove = office.can("decisions.approve");
   const open = d.status === "in_review" || d.status === "deferred";
   const canEdit = (isRaiser || canApprove) && (d.status === "draft" || open);
+  const closed = d.status === "approved" || d.status === "rejected" || d.status === "withdrawn" || d.status === "noted";
   const raisedBy = people.find((p) => p.membershipId === d.raised_by)?.name ?? "Someone";
   const business = office.businesses.find((b) => b.id === d.business_id)?.name;
   const statusForm = (value: string, label: string, variant: "primary" | "outline" | "ghost" | "danger" | "accent" = "outline") => (
@@ -72,7 +82,34 @@ export default async function DecisionPage({ params, searchParams }: { params: P
 
       <Card>
         <CardBody className="space-y-4">
-          <p className="font-display text-2xl leading-snug text-navy-900">{d.question}</p>
+          {d.question.length > 160 || d.question.includes("\n")
+            ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{d.question}</p>
+            : <p className="font-display text-2xl leading-snug text-navy-900">{d.question}</p>}
+          {files.length ? (
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {files.map((f) => {
+                const url = urlFor(f.storage_path);
+                return (
+                  <li key={f.id} className="overflow-hidden rounded-lg border border-line">
+                    {f.mime.startsWith("image/") && url ? (
+                      <a href={url} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- signed private URL */}
+                        <img src={url} alt={f.name} className="max-h-64 w-full object-contain bg-ivory-100" />
+                      </a>
+                    ) : null}
+                    <div className="flex items-center gap-2 px-3 py-2 text-sm">
+                      <FileText size={14} className="shrink-0 text-muted" />
+                      {url ? <a href={url} target="_blank" rel="noreferrer" className="truncate underline">{f.name}</a> : <span className="truncate">{f.name}</span>}
+                      <span className="ml-auto shrink-0 text-xs text-muted">{formatBytes(f.size_bytes)}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {d.options.length === 0 && (open || d.status === "draft") ? (
+            <p className="rounded-lg bg-ivory-100 px-3 py-2 text-sm text-muted">The committee will suggest the options when it reviews this.</p>
+          ) : null}
           <ol className="space-y-2">
             {d.options.map((o, i) => {
               const chosen = d.status === "approved" && d.chosen_option === i;
@@ -92,6 +129,12 @@ export default async function DecisionPage({ params, searchParams }: { params: P
         </CardBody>
       </Card>
 
+      {d.status === "noted" ? (
+        <Notice tone="success">
+          Marked as done by {people.find((p) => p.userId === d.decided_by)?.name ?? "a person"} on {d.decided_at ? formatDateTime(d.decided_at, tz) : ""}.
+          {d.decision_note ? ` "${d.decision_note}"` : ""}
+        </Notice>
+      ) : null}
       {d.status === "approved" || d.status === "rejected" || d.status === "deferred" ? (
         <Notice tone={d.status === "approved" ? "success" : "info"}>
           {status.label} by {people.find((p) => p.userId === d.decided_by)?.name ?? "a person"} on {d.decided_at ? formatDateTime(d.decided_at, tz) : ""}.
@@ -105,7 +148,7 @@ export default async function DecisionPage({ params, searchParams }: { params: P
           title="The committee's views"
           description={latest.length
             ? `${latest.length} seat${latest.length === 1 ? "" : "s"} gave a view. ${t.leading !== null ? `Most lean to option ${String.fromCharCode(65 + t.leading)}.` : "No single option leads."} This is advice; the decision is yours.`
-            : d.status === "in_review" ? "Sent for review. The committee's views arrive with the next scheduled review, three times a day." : "Send the decision to the committee to hear its views."}
+            : d.status === "in_review" ? `The committee is looking at this. Its views arrive with the next review, around ${reviewAt} (reviews run at about 06:45, 12:45 and 17:45).` : "Send this to the committee to hear its views."}
         />
         <CardBody>
           {latest.length === 0 ? <EmptyState title="No views yet" /> : (
@@ -135,9 +178,9 @@ export default async function DecisionPage({ params, searchParams }: { params: P
         </CardBody>
       </Card>
 
-      {open && canApprove ? (
+      {open && canApprove && d.options.length >= 2 ? (
         <Card className="border-gold-500">
-          <CardHeader title="Your decision" description="Only a person can decide. Your choice is recorded in the audit log." />
+          <CardHeader title="Ready to decide?" description={latest.length ? "Pick an option only when you are ready. If you just wanted the committee's thinking, choose Done below instead." : "The committee has not given its views yet. You can wait for them, or decide now."} />
           <CardBody>
             <form action={setDecisionStatus} className="space-y-4">
               <input type="hidden" name="id" value={d.id} />
@@ -152,7 +195,7 @@ export default async function DecisionPage({ params, searchParams }: { params: P
               </fieldset>
               <Field label="Note for the record" htmlFor="decision_note"><Textarea id="decision_note" name="decision_note" maxLength={4000} placeholder="Conditions, reasons or next steps" /></Field>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" name="status" value="approved">Approve the chosen option</Button>
+                <Button type="submit" name="status" value="approved">Decide: approve this option</Button>
                 <Button type="submit" name="status" value="deferred" variant="outline">Defer</Button>
                 <Button type="submit" name="status" value="rejected" variant="ghost">Reject all</Button>
               </div>
@@ -166,8 +209,20 @@ export default async function DecisionPage({ params, searchParams }: { params: P
           {d.status === "draft" ? statusForm("in_review", "Send to the committee", "primary") : null}
           {d.status === "deferred" ? statusForm("in_review", "Ask the committee again") : null}
           {d.status === "in_review" ? statusForm("draft", "Back to draft") : null}
+          {open ? statusForm("noted", "Done, I have what I need", latest.length ? "primary" : "outline") : null}
+          {closed ? statusForm("in_review", "Ask the committee again", "primary") : null}
           {d.status === "draft" || open ? statusForm("withdrawn", "Withdraw", "ghost") : null}
         </div>
+      ) : null}
+
+      {isRaiser && (open || d.status === "draft") ? (
+        <form action={addDecisionFiles} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-line bg-white px-5 py-4">
+          <input type="hidden" name="id" value={d.id} />
+          <Paperclip size={16} className="text-muted" />
+          <label htmlFor="more-files" className="text-sm font-medium text-ink">Add a photo or file</label>
+          <input id="more-files" name="files" type="file" multiple accept={`${ACCEPT},image/*`} className="text-sm" />
+          <Button type="submit" variant="outline" size="sm">Add</Button>
+        </form>
       ) : null}
 
       {canEdit ? (
@@ -176,8 +231,8 @@ export default async function DecisionPage({ params, searchParams }: { params: P
           <form action={updateDecision} className="grid gap-4 border-t border-line px-5 py-4 sm:grid-cols-2">
             <input type="hidden" name="id" value={d.id} />
             <div className="sm:col-span-2"><Field label="Title" htmlFor="title"><Input id="title" name="title" defaultValue={d.title} required maxLength={200} /></Field></div>
-            <div className="sm:col-span-2"><Field label="The question" htmlFor="question"><Textarea id="question" name="question" defaultValue={d.question} required maxLength={1000} /></Field></div>
-            <div className="sm:col-span-2"><Field label="Options" htmlFor="options" hint="One per line."><Textarea id="options" name="options" defaultValue={optionsToText(d.options)} className="min-h-28" required /></Field></div>
+            <div className="sm:col-span-2"><Field label="What is on your mind" htmlFor="question"><Textarea id="question" name="question" defaultValue={d.question} required maxLength={8000} className="min-h-32" /></Field></div>
+            <div className="sm:col-span-2"><Field label="Options (optional)" htmlFor="options" hint="One per line, or leave empty for the committee to suggest."><Textarea id="options" name="options" defaultValue={optionsToText(d.options)} className="min-h-28" /></Field></div>
             <div className="sm:col-span-2"><Field label="Background" htmlFor="background"><Textarea id="background" name="background" defaultValue={d.background ?? ""} maxLength={8000} className="min-h-28" /></Field></div>
             <Field label="Business" htmlFor="business_id">
               <Select id="business_id" name="business_id" defaultValue={d.business_id ?? ""}>
