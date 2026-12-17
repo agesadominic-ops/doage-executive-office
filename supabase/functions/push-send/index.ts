@@ -14,7 +14,7 @@ import {
 } from "jsr:@negrel/webpush@0.5.0";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false });
-const APP_URL = (Deno.env.get("APP_URL") ?? "https://doage-executive-office.vercel.app").replace(/\/$/, "");
+const APP_URL = (Deno.env.get("APP_URL") ?? "https://office.doage.co.ke").replace(/\/$/, "");
 
 type Due = { id: string; title: string; body: string | null; url: string; kind: string; subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[] };
 

@@ -6,7 +6,7 @@ import postgres from "npm:postgres@3.4.7";
 import nodemailer from "npm:nodemailer@6.9.16";
 import { calendarFileFor } from "./ics.ts";
 
-const APP_URL = (Deno.env.get("APP_URL") ?? "https://doage-executive-office.vercel.app").replace(/\/$/, "");
+const APP_URL = (Deno.env.get("APP_URL") ?? "https://office.doage.co.ke").replace(/\/$/, "");
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false });
 
 type Email = { id: string; org_id: string; business_id: string | null; kind: string; to_address: string; payload: Record<string, unknown>; attempts: number };
