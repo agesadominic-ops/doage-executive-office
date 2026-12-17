@@ -1,5 +1,6 @@
 "use server";
 
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -61,7 +62,37 @@ export async function requestPasswordReset(form: FormData) {
   const supabase = await createClient();
   // The link goes out from the organisation's own mailbox (see request_password_reset and mail-send).
   await supabase.rpc("request_password_reset", { p_email: email.data });
-  redirect("/login?notice=" + encodeURIComponent("If that email has an account, a reset link is on its way. It works for one hour."));
+  redirect("/login?mode=code&notice=" + encodeURIComponent("If that email has an account, an email with a link and a 6-digit code is on its way. Only the newest email works, for one hour."));
+}
+
+const OTP_TYPES: EmailOtpType[] = ["recovery", "email", "invite", "magiclink", "signup", "email_change"];
+
+/** Spends an email link's one-time token, only once the person presses Continue (never on a plain visit). */
+export async function confirmEmailLink(form: FormData) {
+  const type = str(form, "type") as EmailOtpType;
+  const tokenHash = str(form, "token_hash");
+  const recovery = type === "recovery";
+  const next = safeNext(str(form, "next") || (recovery ? "/login/reset" : "/today"));
+  if (tokenHash && OTP_TYPES.includes(type)) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    if (!error) redirect(next);
+  }
+  fail(recovery ? "/login?mode=code" : "/login", recovery
+    ? "That link has expired or a newer email replaced it. Use the 6-digit code from your newest email, or ask for a new one."
+    : "That link has expired or was already used. Ask for a new one.");
+}
+
+const resetCode = z.object({ email: z.string().email(), code: z.string().regex(/^\d{6,10}$/) });
+
+/** Signs the person in with the 6-digit code from the reset email, then asks for a new password. */
+export async function verifyResetCode(form: FormData) {
+  const parsed = resetCode.safeParse({ email: str(form, "email"), code: str(form, "code").replace(/\s/g, "") });
+  if (!parsed.success) fail("/login?mode=code", "Enter your email and the 6-digit code from the email.");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ type: "recovery", email: parsed.data.email, token: parsed.data.code });
+  if (error) fail("/login?mode=code", "That code is not right or has expired. Use the code in your newest email, or ask for a new one.");
+  redirect("/login/reset");
 }
 
 const newPassword = z
