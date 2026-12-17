@@ -15,3 +15,22 @@ export async function reviewOrganisation(form: FormData) {
   revalidatePath("/admin");
   done("/admin", status === "active" ? "Saved. The company can use its office." : status === "declined" ? "Sign-up declined." : "Company paused.");
 }
+
+const limit = (form: FormData, key: string) => {
+  const v = str(form, key);
+  if (v === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 ? n : NaN;
+};
+
+/** Sets a company's limits on people, file storage and AI reviews a month. Empty means no limit. */
+export async function saveLimits(form: FormData) {
+  const office = await requireOffice();
+  if (!office.platformAdmin) fail("/today", "Only an administrator can do that.");
+  const [seats, storage, reviews] = ["seats", "storage_mb", "reviews_month"].map((k) => limit(form, k));
+  if ([seats, storage, reviews].some((v) => Number.isNaN(v))) fail("/admin", "Limits must be whole numbers.");
+  const { error } = await office.supabase.rpc("admin_set_limits", { p_org: str(form, "org_id"), p_seats: seats, p_storage_mb: storage, p_reviews_month: reviews });
+  if (error) fail("/admin", explain(error));
+  revalidatePath("/admin");
+  done("/admin", "Limits saved.");
+}

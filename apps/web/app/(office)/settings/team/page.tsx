@@ -27,6 +27,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const { data: requestRows } = await db.from("feature_requests").select("id, membership_id, feature, note, created_at").eq("org_id", office.org.id)
     .eq("status", "pending").order("created_at").returns<{ id: string; membership_id: string; feature: string; note: string | null; created_at: string }[]>();
   const requests = requestRows ?? [];
+  const { data: usageData } = await db.rpc("my_usage", { p_org: office.org.id });
+  const plan = (usageData ?? null) as { limits: Record<string, number>; usage: Record<string, number> } | null;
+  const limitLines = plan ? ([["seats", "people"], ["storage_mb", "MB of files"], ["reviews_month", "AI reviews this month"]] as const)
+    .filter(([k]) => plan.limits[k] != null).map(([k, label]) => ({ k, label, used: Number(plan.usage[k] ?? 0), max: Number(plan.limits[k]) })) : [];
   const openInvites = (invitations ?? []).filter((i) => !i.accepted_at && !i.revoked_at && new Date(i.expires_at) > new Date()).length;
   const acceptedInvites = (invitations ?? []).filter((i) => i.accepted_at).length;
   const hasFeature = (membershipId: string, feature: string) => (featureRows ?? []).some((f) => f.membership_id === membershipId && f.feature === feature);
@@ -62,6 +66,15 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           </Card>
         ))}
       </div>
+
+      {limitLines.length ? (
+        <p className="text-sm text-muted">
+          Your company&apos;s limits:{" "}
+          {limitLines.map((l, i) => (
+            <span key={l.k} className={l.used >= l.max ? "font-medium text-danger" : undefined}>{i ? " · " : ""}{l.used} of {l.max} {l.label}</span>
+          ))}
+        </p>
+      ) : null}
 
       {requests.length ? (
         <Card id="requests">
