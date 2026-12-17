@@ -8,6 +8,9 @@ import { Card, CardBody, CardHeader, Notice } from "@/components/ui/card";
 import { requireOffice } from "@/lib/context";
 import { listPeople } from "@/lib/people";
 import { daysFromNow } from "@/lib/utils";
+import { pct, planProgress } from "@/lib/strategy";
+import { loadPlan, position, results } from "@/lib/strategy-data";
+import { ProgressBar, statusFromRatio } from "@/components/office/strategy";
 import { setActionStatus } from "../agenda/actions";
 import { setMatterStatus } from "../matters/actions";
 import { setCommitmentStatus, setPriorityDone } from "../office/actions";
@@ -77,6 +80,23 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const { count: decisionsWaiting } = office.can("decisions.approve")
     ? await office.supabase.from("decisions").select("id", { count: "exact", head: true }).eq("org_id", office.org.id).in("status", ["in_review", "deferred"])
     : { count: 0 };
+  const year = Number(today.slice(0, 4));
+  let stratQ = office.supabase.from("strategy_plans").select("id").eq("org_id", office.org.id).eq("year", year).eq("status", "active");
+  stratQ = office.selectedBusiness ? stratQ.eq("business_id", office.selectedBusiness.id) : stratQ.is("business_id", null);
+  const { data: stratRow } = await stratQ.order("created_at").limit(1).maybeSingle<{ id: string }>();
+  const strategy = stratRow ? await loadPlan(office, stratRow.id) : null;
+  let strat: { id: string; ratio: number | null; behind: number; mine: number } | null = null;
+  if (strategy) {
+    const at = position(strategy.plan.year, tz);
+    const res = results(strategy.kpis, strategy.months, "year", at);
+    const ratios = new Map([...res].map(([k, v]) => [k, v.ratio]));
+    strat = {
+      id: strategy.plan.id,
+      ratio: planProgress(strategy.objectives, strategy.kpis, ratios),
+      behind: [...res.values()].filter((r) => r.status === "off_track" || r.status === "at_risk").length,
+      mine: strategy.kpis.filter((k) => k.owner_membership_id === office.membership.id).length,
+    };
+  }
   const priorities = priorityRows ?? [];
   const promises = promiseRows ?? [];
   const matters = matterRows ?? [];
@@ -101,6 +121,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     { done: (mailboxCount ?? 0) > 0, label: "Connect your mailboxes", href: "/settings/mail" },
     { done: open.length > 0, label: "Put your first actions on the agenda", href: "/agenda" },
   ].filter((s) => s.show !== false);
+  const setupLeft = setup.some((s) => !s.done);
 
   return (
     <div className="space-y-8">
@@ -138,6 +159,22 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <Link href="/decisions" className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-gold-500 bg-gold-100/50 px-4 py-3 text-sm text-navy-900">
           <span><span className="font-semibold">{decisionsWaiting} decision{decisionsWaiting === 1 ? "" : "s"}</span> waiting for you in the Decision Room</span>
           <span aria-hidden>→</span>
+        </Link>
+      ) : null}
+
+      {strat ? (
+        <Link href={`/strategy/${strat.id}`} className="block rounded-[var(--radius-card)] bg-navy-900 px-5 py-4 text-ivory-50 transition-opacity hover:opacity-95">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-xs uppercase tracking-[0.14em] text-gold-400">Strategy {year} · year to date</span>
+            <span className="text-sm">
+              {strat.behind ? <span className="font-semibold text-amber-300">{strat.behind} KPI{strat.behind === 1 ? "" : "s"} need attention</span> : <span className="text-ivory-50/80">All KPIs with figures are on track</span>}
+              {strat.mine ? <span className="text-ivory-50/70"> · {strat.mine} yours</span> : null}
+            </span>
+          </div>
+          <div className="mt-2 flex items-center gap-4">
+            <span className="font-display text-4xl font-semibold tabular-nums">{pct(strat.ratio)}</span>
+            <ProgressBar ratio={strat.ratio} status={statusFromRatio(strat.ratio)} className="h-2.5 bg-white/10" />
+          </div>
         </Link>
       ) : null}
 
@@ -240,8 +277,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </CardBody>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className={`grid gap-6 ${setupLeft ? "lg:grid-cols-3" : ""}`}>
+        <Card className={setupLeft ? "lg:col-span-2" : ""}>
           <CardHeader title="Needs attention today" description="Overdue and due-today actions" action={<Link href="/agenda" className="text-xs text-navy-900 underline">Full agenda</Link>} />
           <CardBody>
             <AgendaList
@@ -256,7 +293,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </CardBody>
         </Card>
 
-        <Card>
+        {setupLeft ? <Card>
           <CardHeader title="Set up your office" />
           <CardBody>
             <ul className="space-y-3 text-sm">
@@ -270,7 +307,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               ))}
             </ul>
           </CardBody>
-        </Card>
+        </Card> : null}
       </div>
     </div>
   );

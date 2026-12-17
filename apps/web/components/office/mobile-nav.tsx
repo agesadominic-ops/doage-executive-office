@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type MobileLink = { href: string; label: string; icon?: ReactNode; badge?: number };
-export type MobileSection = { title: string; links: MobileLink[] };
+export type MobileSection = { title: string; links: MobileLink[]; folded?: boolean };
 
 function isActive(path: string, href: string) {
   return path === href || (href !== "/today" && path.startsWith(`${href}/`));
@@ -106,8 +106,8 @@ export function MobileNav({ tabs, sections, more, account }: {
             </div>
             <div className="flex-1 overflow-y-auto px-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
               {sections.map((s) => (
-                <section key={s.title} className="mb-4">
-                  <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">{s.title}</p>
+                <section key={s.title || "main"} className="mb-4">
+                  {s.title ? <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">{s.title}</p> : null}
                   <ul className="overflow-hidden rounded-xl bg-navy-800/60">
                     {s.links.map((l) => {
                       const active = isActive(path, l.href);

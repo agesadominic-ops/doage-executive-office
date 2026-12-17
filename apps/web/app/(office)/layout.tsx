@@ -1,8 +1,8 @@
-import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, KeyRound, LayoutDashboard, LogOut, Mail, ScrollText, Settings, Users, Inbox, NotebookPen, Library, CalendarClock, Menu, Gavel, Radar, Mic, CalendarDays, FolderKanban, ListChecks, Bot, Bell, Target, Building2 } from "lucide-react";
 import Link from "next/link";
 import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
-import { NavLink } from "@/components/office/nav-link";
+import { SideNav } from "@/components/office/side-nav";
 import { MobileNav, type MobileSection } from "@/components/office/mobile-nav";
 import { requireOffice } from "@/lib/context";
 import { ROLES } from "@doage/core";
@@ -35,28 +35,31 @@ export default async function OfficeLayout({ children }: { children: React.React
   const alerts = unread ?? 0;
   const i = 18;
   const sections: MobileSection[] = [
-    { title: "Executive Office", links: [
+    { title: "", links: [
       { href: "/today", label: "Today", icon: <LayoutDashboard size={i} /> },
-      { href: "/office", label: "My office", icon: <NotebookPen size={i} /> },
-      { href: "/agenda", label: "Agenda", icon: <ClipboardList size={i} /> },
-      { href: "/tasks", label: "Tasks and delegation", icon: <ListChecks size={i} />, badge: myTasks },
+      { href: "/tasks", label: "Tasks", icon: <ListChecks size={i} />, badge: myTasks },
       { href: "/matters", label: "Pending matters", icon: <Inbox size={i} />, badge: repliesOwed },
       { href: "/mail", label: "Mail", icon: <Mail size={i} /> },
+      { href: "/agenda", label: "Agenda", icon: <ClipboardList size={i} /> },
       { href: "/meetings", label: "Meetings", icon: <Mic size={i} /> },
-      { href: "/booking", label: "Booking", icon: <CalendarClock size={i} /> },
     ] },
-    { title: "Business Portfolio Office", links: [
+    { title: "Business", links: [
+      { href: "/strategy", label: "Strategy and KPIs", icon: <Target size={i} /> },
       { href: "/portfolio", label: "Portfolio", icon: <Briefcase size={i} /> },
-      { href: "/projects", label: "Projects and issues", icon: <FolderKanban size={i} /> },
-      ...office.businesses.map((b) => ({ href: `/businesses/${b.slug}`, label: b.name, icon: <span className="block size-[18px]" /> })),
+      { href: "/projects", label: "Projects", icon: <FolderKanban size={i} /> },
+      { href: "/knowledge", label: "Documents", icon: <Library size={i} /> },
     ] },
-    { title: "AI Executive Committee", links: [
-      ...(office.has("agents") ? [{ href: "/agents", label: "AI management team", icon: <Bot size={i} /> }] : []),
+    { title: "Advisors", links: [
       ...(office.has("committee") ? [{ href: "/decisions", label: "Decision Room", icon: <Gavel size={i} /> }] : []),
+      ...(office.has("agents") ? [{ href: "/agents", label: "AI management team", icon: <Bot size={i} /> }] : []),
+      ...(office.has("radar") ? [{ href: "/radar", label: "Opportunity Radar", icon: <Radar size={i} /> }] : []),
     ] },
-    { title: "Business intelligence", links: office.has("radar") ? [{ href: "/radar", label: "Opportunity Radar", icon: <Radar size={i} /> }] : [] },
-    { title: "Knowledge Centre", links: [{ href: "/knowledge", label: "Documents and knowledge", icon: <Library size={i} /> }] },
-    { title: "Administration", links: [
+    { title: "More", folded: true, links: [
+      { href: "/office", label: "My office", icon: <NotebookPen size={i} /> },
+      { href: "/booking", label: "Booking", icon: <CalendarClock size={i} /> },
+      ...office.businesses.map((b) => ({ href: `/businesses/${b.slug}`, label: b.name, icon: <Building2 size={i} /> })),
+    ] },
+    { title: "Settings", folded: true, links: [
       ...(office.can("members.manage") ? [{ href: "/settings/team", label: "Team and access", icon: <Users size={i} /> }] : []),
       { href: "/settings/mail", label: "Mail accounts", icon: <AtSign size={i} /> },
       { href: "/settings/calendars", label: "Calendars", icon: <CalendarDays size={i} /> },
@@ -71,43 +74,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       <aside className="hidden flex-col bg-navy-900 px-4 py-6 lg:flex">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/doage-logo-horizontal-on-dark.svg" alt="DOAGE Executive Office" className="mb-8 h-10 w-auto self-start px-2" />
-        <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
-          <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Executive Office</p>
-          <NavLink href="/today"><LayoutDashboard size={16} /> Today</NavLink>
-          <NavLink href="/office"><NotebookPen size={16} /> My office</NavLink>
-          <NavLink href="/agenda"><ClipboardList size={16} /> Agenda</NavLink>
-          <NavLink href="/tasks"><ListChecks size={16} /> <span className="flex-1">Tasks and delegation</span>{myTasks ? <span className="rounded-full bg-gold-500 px-2 text-[11px] font-semibold leading-5 text-navy-950">{myTasks}</span> : null}</NavLink>
-          <NavLink href="/matters"><Inbox size={16} /> <span className="flex-1">Pending matters</span>{repliesOwed ? <span className="rounded-full bg-gold-500 px-2 text-[11px] font-semibold leading-5 text-navy-950">{repliesOwed}</span> : null}</NavLink>
-          <NavLink href="/mail"><Mail size={16} /> Mail</NavLink>
-          <NavLink href="/meetings"><Mic size={16} /> Meetings</NavLink>
-          <NavLink href="/booking"><CalendarClock size={16} /> Booking</NavLink>
-          <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business Portfolio Office</p>
-          <NavLink href="/portfolio"><Briefcase size={16} /> Portfolio</NavLink>
-          <NavLink href="/projects"><FolderKanban size={16} /> Projects and issues</NavLink>
-          {office.businesses.map((b) => (
-            <NavLink key={b.id} href={`/businesses/${b.slug}`}><span className="ml-7 truncate">{b.name}</span></NavLink>
-          ))}
-          {office.has("agents") || office.has("committee") ? (
-            <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">AI Executive Committee</p>
-          ) : null}
-          {office.has("agents") ? <NavLink href="/agents"><Bot size={16} /> AI management team</NavLink> : null}
-          {office.has("committee") ? <NavLink href="/decisions"><Gavel size={16} /> Decision Room</NavLink> : null}
-          {office.has("radar") ? (
-            <>
-              <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Business intelligence</p>
-              <NavLink href="/radar"><Radar size={16} /> Opportunity Radar</NavLink>
-            </>
-          ) : null}
-          <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Knowledge Centre</p>
-          <NavLink href="/knowledge"><Library size={16} /> Documents and knowledge</NavLink>
-          <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-gold-400">Administration</p>
-          {office.can("members.manage") ? <NavLink href="/settings/team"><Users size={16} /> Team and access</NavLink> : null}
-          <NavLink href="/settings/mail"><AtSign size={16} /> Mail accounts</NavLink>
-          <NavLink href="/settings/calendars"><CalendarDays size={16} /> Calendars</NavLink>
-          <NavLink href="/settings/organisation"><Settings size={16} /> Organisation</NavLink>
-          <NavLink href="/settings/security"><KeyRound size={16} /> Security</NavLink>
-          {office.can("audit.read") ? <NavLink href="/settings/audit"><ScrollText size={16} /> Audit log</NavLink> : null}
-        </nav>
+        <SideNav sections={sections} />
         <div className="mt-6 border-t border-navy-800 px-3 pt-4">
           {isLogoUrl(office.org.branding?.logo_url) ? (
             <div className="mb-3 inline-flex rounded-md bg-white p-1.5">
