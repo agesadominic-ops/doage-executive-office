@@ -34,3 +34,13 @@ export async function saveLimits(form: FormData) {
   revalidatePath("/admin");
   done("/admin", "Limits saved.");
 }
+
+/** Renames any company. */
+export async function renameOrganisation(form: FormData) {
+  const office = await requireOffice();
+  if (!office.platformAdmin) fail("/today", "Only an administrator can do that.");
+  const { error } = await office.supabase.rpc("admin_rename_organisation", { p_org: str(form, "org_id"), p_name: str(form, "name") });
+  if (error) fail("/admin", explain(error));
+  revalidatePath("/", "layout");
+  done("/admin", "Company renamed.");
+}

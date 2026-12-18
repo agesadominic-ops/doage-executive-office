@@ -16,7 +16,7 @@ import { setMatterStatus } from "../../matters/actions";
 import { setCommitmentStatus } from "../../office/actions";
 import { LogoForm } from "@/components/office/logo-form";
 import { isLogoUrl } from "@/lib/logos";
-import { addKpiValue, addRecord, changeState, deleteRecord, removeBusinessLogo, uploadBusinessLogo } from "./actions";
+import { addKpiValue, addRecord, changeState, deleteRecord, removeBusinessLogo, updateBusinessDetails, uploadBusinessLogo } from "./actions";
 
 type Params = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -72,6 +72,32 @@ export default async function BusinessPage({ params, searchParams }: Params) {
       {tab === "overview" ? (
         <>
           <Overview businessId={business.id} focusAreas={business.focus_areas} slug={slug} />
+          {canEdit ? (
+            <Card>
+              <CardHeader title="Business details" description="Change the name shown everywhere, including invitations and emails. The page link stays the same." />
+              <CardBody>
+                <form action={updateBusinessDetails} className="grid gap-3 sm:grid-cols-2">
+                  <input type="hidden" name="business" value={business.slug} />
+                  <label className="text-sm font-medium text-ink">Name
+                    <input name="name" defaultValue={business.name} required minLength={2} maxLength={120} className="mt-1 h-11 w-full rounded-md border border-line bg-white px-3 sm:h-10" />
+                  </label>
+                  <label className="text-sm font-medium text-ink">Sector
+                    <input name="sector" defaultValue={business.sector ?? ""} maxLength={120} className="mt-1 h-11 w-full rounded-md border border-line bg-white px-3 sm:h-10" />
+                  </label>
+                  <label className="text-sm font-medium text-ink sm:col-span-2">Focus areas <span className="font-normal text-muted">(one per line or separated by commas)</span>
+                    <textarea name="focus" defaultValue={business.focus_areas.join("\n")} rows={3} className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2" />
+                  </label>
+                  <label className="text-sm font-medium text-ink">Status
+                    <select name="status" defaultValue={business.status === "paused" ? "paused" : "active"} className="mt-1 h-11 w-full rounded-md border border-line bg-white px-3 sm:h-10">
+                      <option value="active">Active</option>
+                      <option value="paused">Paused</option>
+                    </select>
+                  </label>
+                  <div className="flex items-end"><Button type="submit">Save details</Button></div>
+                </form>
+              </CardBody>
+            </Card>
+          ) : null}
           {canEdit ? (
             <Card>
               <CardHeader title="Logo" description="Shown on this business's page, its booking pages and emails about its projects." />

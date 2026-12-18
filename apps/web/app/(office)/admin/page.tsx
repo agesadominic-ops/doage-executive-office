@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice } from "@/components/ui/card";
 import { FEATURES, requireOffice } from "@/lib/context";
 import { formatDate } from "@/lib/utils";
-import { reviewOrganisation, saveLimits } from "./actions";
+import { renameOrganisation, reviewOrganisation, saveLimits } from "./actions";
 
 export const metadata = { title: "Sign-ups and companies" };
 
@@ -88,6 +88,16 @@ function OrgCard({ o, tz, own, u }: { o: Org; tz: string; own: boolean; u?: Usag
           {o.status === "active" && !own ? <Button type="submit" name="status" value="suspended" size="sm" variant="ghost" className="text-danger">Pause access</Button> : null}
         </div>
       </form>
+      <details className="mt-3 rounded-lg border border-line px-3 py-2">
+        <summary className="cursor-pointer text-sm font-medium text-navy-900">Rename company</summary>
+        <form action={renameOrganisation} className="mt-3 flex flex-wrap items-end gap-2">
+          <input type="hidden" name="org_id" value={o.org_id} />
+          <input name="name" defaultValue={o.name} required minLength={2} maxLength={120} aria-label="Company name"
+            className="h-11 min-w-0 flex-1 rounded-md border border-line bg-white px-3 sm:h-10" />
+          <Button type="submit" size="sm">Save name</Button>
+        </form>
+        <p className="mt-2 text-xs text-muted">To rename a business inside a company (for example Prova Help), open it from Portfolio and use Business details.</p>
+      </details>
       {o.status === "active" || o.status === "suspended" ? <LimitsForm u={u} /> : null}
     </li>
   );
