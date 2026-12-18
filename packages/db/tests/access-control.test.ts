@@ -235,6 +235,26 @@ describe("invitations", () => {
     await expect(probe(pool, invitee, (c) => c.query("select public.accept_invitation($1)", [token]))).rejects.toThrow(/invalid or expired/);
   });
 
+  it("shows an invited person their invitation and stops them creating a separate company", async () => {
+    const invitee = await createUser(pool, "Joiner");
+    await asUser(pool, ownerA, (c) => c.query("select public.create_invitation($1, $2, 'member', $3::uuid[])", [orgA, invitee.email.toUpperCase(), [bizX]]));
+    const mine = await probe(pool, invitee, (c) => c.query("select * from public.my_invitations()"));
+    expect(mine.rowCount).toBe(1);
+    expect(mine.rows[0].businesses).toEqual(["biz-x"]);
+    const others = await probe(pool, outsider, (c) => c.query("select * from public.my_invitations()"));
+    expect(others.rowCount).toBe(0);
+
+    await expect(probe(pool, invitee, (c) => c.query("select public.create_organisation('Stray', 'stray-co')"))).rejects.toThrow(/invited to/);
+    await expect(probe(pool, outsider, (c) => c.query("select public.accept_my_invitation($1)", [mine.rows[0].invitation_id]))).rejects.toThrow(/different email/);
+
+    const joined = await asUser(pool, invitee, (c) => c.query("select public.accept_my_invitation($1) as org", [mine.rows[0].invitation_id]));
+    expect(joined.rows[0].org).toBe(orgA);
+    const biz = await probe(pool, invitee, (c) => c.query("select id from public.businesses"));
+    expect(ids(biz)).toEqual([bizX]);
+    const after = await probe(pool, invitee, (c) => c.query("select * from public.my_invitations()"));
+    expect(after.rowCount).toBe(0);
+  });
+
   it("refuses invitations from people without members.manage", async () => {
     await expect(
       probe(pool, member, (c) => c.query("select public.create_invitation($1, 'x@example.test', 'viewer')", [orgA])),
