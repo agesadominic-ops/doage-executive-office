@@ -17,3 +17,16 @@ export async function createOrganisation(form: FormData) {
   (await cookies()).set(ORG_COOKIE, data as string, { httpOnly: true, sameSite: "lax", secure: true, path: "/" });
   redirect("/today");
 }
+
+/** Joins a company the signed-in person was invited to, by the invitation's id. */
+export async function acceptMyInvitation(form: FormData) {
+  const id = str(form, "invitation");
+  const back = str(form, "back") || "/onboarding";
+  const safeBack = back.startsWith("/") && !back.startsWith("//") ? back : "/onboarding";
+  if (!/^[0-9a-f-]{36}$/.test(id)) fail(safeBack, "This invitation is not valid.");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("accept_my_invitation", { p_invitation: id });
+  if (error) fail(safeBack, explain(error));
+  (await cookies()).set(ORG_COOKIE, data as string, { httpOnly: true, sameSite: "lax", secure: true, path: "/" });
+  redirect("/today");
+}

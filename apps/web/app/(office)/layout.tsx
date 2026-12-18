@@ -4,6 +4,7 @@ import { BusinessSwitcher } from "@/components/office/business-switcher";
 import { OrganisationSwitcher } from "@/components/office/organisation-switcher";
 import { SideNav } from "@/components/office/side-nav";
 import { MobileNav, type MobileSection } from "@/components/office/mobile-nav";
+import { MyInvitations, type MyInvitation } from "@/components/office/my-invitations";
 import { requireOffice } from "@/lib/context";
 import { ROLES } from "@doage/core";
 import { isLogoUrl } from "@/lib/logos";
@@ -45,6 +46,9 @@ export default async function OfficeLayout({ children }: { children: React.React
     const { count } = await q;
     pendingRequests = count ?? 0;
   }
+  // Someone already in an office who was invited to another company can join it from any page.
+  const { data: invited } = await office.supabase.rpc("my_invitations");
+  const invitations = (invited ?? []) as MyInvitation[];
   const i = 18;
   const sections: MobileSection[] = [
     { title: "", links: [
@@ -126,7 +130,10 @@ export default async function OfficeLayout({ children }: { children: React.React
             {alerts ? <span className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-gold-500 px-1 text-center text-[11px] font-semibold leading-5 text-navy-950">{alerts > 99 ? "99+" : alerts}</span> : null}
           </Link>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-5 sm:pt-8 lg:px-8 lg:pb-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-5 sm:pt-8 lg:px-8 lg:pb-8">
+          {invitations.length ? <div className="mb-5"><MyInvitations invitations={invitations} back="/today" compact /></div> : null}
+          {children}
+        </main>
       </div>
       <MobileNav
         tabs={[

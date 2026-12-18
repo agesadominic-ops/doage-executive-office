@@ -27,12 +27,12 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
           </form>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm text-muted">Sign in or create an account with the email address the invitation was sent to.</p>
-            <Link href={`/login?next=${encodeURIComponent(here)}`} className="block">
-              <Button size="lg" className="w-full">Sign in</Button>
+            <p className="text-sm text-muted">New here? Create your password with the email address the invitation was sent to. You will join straight away, without setting up a company.</p>
+            <Link href={`/login?mode=signup&next=${encodeURIComponent(here)}`} className="block">
+              <Button size="lg" className="w-full">Create my password</Button>
             </Link>
-            <Link href={`/login?mode=signup&next=${encodeURIComponent(here)}`} className="block text-sm text-navy-900 underline">
-              Create an account
+            <Link href={`/login?next=${encodeURIComponent(here)}`} className="block text-sm text-navy-900 underline">
+              I already have an account
             </Link>
           </div>
         )}
