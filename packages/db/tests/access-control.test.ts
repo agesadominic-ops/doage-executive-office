@@ -255,6 +255,27 @@ describe("invitations", () => {
     expect(after.rowCount).toBe(0);
   });
 
+  it("sends an invitation to particular businesses in their name", async () => {
+    const invitee = await createUser(pool, "Branded");
+    const invId = await asUser(pool, ownerA, async (c) =>
+      (await c.query("select public.create_invitation($1, $2, 'member', $3::uuid[]) as id", [orgA, invitee.email, [bizY, bizX]])).rows[0].id as string);
+    const job = await pool.query("select business_id, payload from public.outbound_emails where kind = 'invitation' and related_id = $1", [invId]);
+    expect(job.rows[0].business_id).toBe(bizY);
+    expect(job.rows[0].payload.businesses).toEqual(["biz-y", "biz-x"]);
+    const token = job.rows[0].payload.token as string;
+    const anon = await pool.connect();
+    try {
+      await anon.query("begin; set local role anon");
+      const preview = await anon.query("select * from public.invitation_preview($1)", [token]);
+      expect(preview.rows[0].businesses).toEqual(["biz-y", "biz-x"]);
+      const wrong = await anon.query("select * from public.invitation_preview($1)", ["0".repeat(64)]);
+      expect(wrong.rowCount).toBe(0);
+    } finally {
+      await anon.query("rollback");
+      anon.release();
+    }
+  });
+
   it("refuses invitations from people without members.manage", async () => {
     await expect(
       probe(pool, member, (c) => c.query("select public.create_invitation($1, 'x@example.test', 'viewer')", [orgA])),
