@@ -56,9 +56,14 @@ export function render(e: Email, org: string, orgLogo: string | null = null) {
     case "invitation": {
       const link = `${APP_URL}/invite/${p.token}`;
       const who = p.inviter_name ? `${esc(p.inviter_name)} has` : "You have been";
-      subject = `Invitation to ${p.organisation_name} on DOAGE Executive Office`;
-      html = layout(String(p.organisation_name), [`${who} invited you to join <strong>${esc(p.organisation_name)}</strong> on DOAGE Executive Office as ${esc(ROLE_NAMES[String(p.role_key)] ?? "a member")}.`],
-        { href: link, label: "Accept invitation" }, "The link works only for this email address and expires in 7 days. If you were not expecting this, you can ignore this email.");
+      const names = Array.isArray(p.businesses) ? (p.businesses as unknown[]).map(String).filter(Boolean) : [];
+      const target = names.length === 0 ? String(p.organisation_name)
+        : names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+      subject = `Join ${target} on DOAGE Executive Office`;
+      html = layout(target, [`${who} invited you to join <strong>${esc(target)}</strong> on DOAGE Executive Office as ${esc(ROLE_NAMES[String(p.role_key)] ?? "a member")}.`,
+        "Open the button below, create your password with this email address, and you are in. There is nothing to set up."],
+        { href: link, label: `Join ${target}` },
+        `The link works only for this email address and expires in 7 days. If you were not expecting this, you can ignore this email.${names.length ? ` ${esc(target)} ${names.length > 1 ? "are" : "is"} part of ${esc(p.organisation_name)}.` : ""}`);
       break;
     }
     case "password_reset":
