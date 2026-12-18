@@ -99,3 +99,25 @@ export async function removeBusinessLogo(form: FormData) {
   revalidatePath("/", "layout");
   done(back, "Logo removed.");
 }
+
+/** Name, sector, focus areas and status of a business. The link (slug) stays the same so old links keep working. */
+export async function updateBusinessDetails(form: FormData) {
+  const office = await requireOffice();
+  const business = office.businesses.find((b) => b.slug === str(form, "business"));
+  if (!business) fail("/portfolio", "That business was not found.");
+  const back = `/businesses/${business.slug}`;
+  const parsed = z.object({
+    name: z.string().trim().min(2, "Enter a name of at least 2 characters.").max(120),
+    sector: z.string().trim().max(120),
+    focus: z.string().max(1000),
+    status: z.enum(["active", "paused"]),
+  }).safeParse({ name: str(form, "name"), sector: str(form, "sector"), focus: str(form, "focus"), status: str(form, "status") || "active" });
+  if (!parsed.success) fail(back, parsed.error.issues[0]?.message ?? "Check the form.");
+  const focus = parsed.data.focus.split(/[\n,]/).map((s) => s.trim()).filter(Boolean).slice(0, 20);
+  const { error, count } = await office.supabase.from("businesses")
+    .update({ name: parsed.data.name, sector: parsed.data.sector || null, focus_areas: focus, status: parsed.data.status }, { count: "exact" })
+    .eq("id", business.id);
+  if (error || count === 0) fail(back, error ? explain(error) : "You do not have permission to change this business.");
+  revalidatePath("/", "layout");
+  done(back, "Business details saved.");
+}

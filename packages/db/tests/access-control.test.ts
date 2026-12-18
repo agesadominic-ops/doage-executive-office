@@ -276,6 +276,18 @@ describe("invitations", () => {
     }
   });
 
+  it("lets only the administrator rename any company", async () => {
+    await expect(probe(pool, ownerA, (c) => c.query("select public.admin_rename_organisation($1, 'Renamed')", [orgB]))).rejects.toThrow(/Only an administrator/);
+    await pool.query("insert into public.platform_admins (user_id) values ($1) on conflict do nothing", [admin.userId]);
+    try {
+      await asUser(pool, admin, (c) => c.query("select public.admin_rename_organisation($1, '  Renamed Co ')", [orgB]));
+      const r = await pool.query("select name from public.organisations where id = $1", [orgB]);
+      expect(r.rows[0].name).toBe("Renamed Co");
+    } finally {
+      await pool.query("delete from public.platform_admins where user_id = $1", [admin.userId]);
+    }
+  });
+
   it("refuses invitations from people without members.manage", async () => {
     await expect(
       probe(pool, member, (c) => c.query("select public.create_invitation($1, 'x@example.test', 'viewer')", [orgA])),
