@@ -33,7 +33,10 @@ export default async function StrategyPage({ searchParams }: { searchParams: Pro
             Set the year&apos;s goals at board level, cascade them to the CEO, the executive committee and each person, and track the KPIs behind them month by month.
           </p>
         </div>
-        <a href="/export/targets" download className="text-sm font-medium text-navy-700 underline">Download Excel</a>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/strategy/upload"><Button size="sm">Upload a strategy</Button></Link>
+          <a href="/export/targets" download className="text-sm font-medium text-navy-700 underline">Download Excel</a>
+        </div>
       </div>
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
       {query.notice ? <Notice tone="success">{query.notice}</Notice> : null}

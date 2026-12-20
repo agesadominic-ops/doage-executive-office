@@ -220,6 +220,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
               <Button type="submit" size="sm" variant={plan.locked_at ? "outline" : "accent"}>{plan.locked_at ? <><Unlock size={14} /> Unlock targets</> : <><Lock size={14} /> Lock agreed targets</>}</Button>
             </form>
           ) : null}
+          <Link href={`/strategy/upload?plan=${plan.id}`}><Button size="sm" variant="outline">Upload a strategy</Button></Link>
           <Link href="/strategy?all=1" className="text-sm font-medium text-navy-700 underline">All plans</Link>
         </div>
       </div>
@@ -266,7 +267,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
       <Card>
         <CardBody className="space-y-4">
           {roots.length ? roots.map((g) => <GoalNode key={g.id} ctx={ctx} goal={g} depth={0} />) : (
-            <EmptyState title="No goals yet">{manager ? "Start with the board's goals for the year, then cascade each one down." : "Goals will appear here once they are set."}</EmptyState>
+            <EmptyState title="No goals yet">{manager ? <>Upload the group strategy and the goals are drafted for you, or add the board&apos;s goals below. <Link href={`/strategy/upload?plan=${plan.id}`} className="underline">Upload a strategy</Link></> : "Goals will appear here once they are set."}</EmptyState>
           )}
           {manager ? (
             <div className="border-t border-line pt-4">
