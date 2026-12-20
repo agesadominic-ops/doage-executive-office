@@ -1,9 +1,12 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { done, explain, fail, optional, str } from "@/lib/actions";
 import { requireOffice } from "@/lib/context";
+import { checkUpload, safeFileName } from "@/lib/knowledge";
 
 const uuid = z.string().uuid();
 const LEVELS = ["board", "ceo", "exco", "department", "individual"] as const;
@@ -166,4 +169,102 @@ export async function setPlanLock(form: FormData) {
   if (error) fail(to, explain(error));
   revalidatePath(to);
   done(to, lock ? "Targets locked. Only you can change them now; everyone can still add figures." : "Targets unlocked for changes.");
+}
+
+/**
+ * Upload a strategy: the group strategy (strategy managers), or a leader's own, which is read against the group
+ * goals. The next review turns it into a draft of goals and KPIs that the person checks before it joins the plan.
+ */
+export async function uploadStrategy(form: FormData) {
+  const office = await requireOffice();
+  const BACK = "/strategy/upload";
+  const manager = office.can("decisions.approve") || office.can("org.admin");
+  const kind = str(form, "kind") === "master" && manager ? "master" : "cascade";
+  const text = str(form, "text");
+  const file = form.get("file");
+  const upload = file instanceof File && file.size > 0 ? file : null;
+  if (!upload && text.length < 50) fail(BACK, "Attach the strategy document, or paste its text (at least a few sentences).");
+  if (text.length > 200000) fail(BACK, "The pasted text is too long. Attach it as a file instead.");
+  const check = upload ? checkUpload(upload.name, upload.size) : null;
+  if (check && !check.ok) fail(BACK, `${upload!.name}: ${check.error}`);
+  const role = optional(form, "role_title");
+  if (role && role.length > 120) fail(BACK, "Keep your role short, e.g. GCOO or MD South Africa.");
+
+  let planId = optional(form, "plan_id");
+  if (planId === "new") {
+    if (!manager) fail(BACK, "Choose the plan your strategy belongs to.");
+    const year = z.coerce.number().int().min(2000).max(2100).safeParse(str(form, "year"));
+    if (!year.success) fail(BACK, "Enter the year this strategy is for.");
+    const business = optional(form, "business_id");
+    if (business && !office.businesses.some((b) => b.id === business)) fail(BACK, "That business was not found.");
+    const { data, error } = await office.supabase.from("strategy_plans")
+      .insert({ org_id: office.org.id, year: year.data, business_id: business, title: `Strategy ${year.data}`, created_by: office.user.id })
+      .select("id").single<{ id: string }>();
+    if (error || !data) fail(BACK, explain(error));
+    planId = data.id;
+  }
+  if (!planId || !uuid.safeParse(planId).success) fail(BACK, "Choose the plan this strategy belongs to.");
+  if (kind === "cascade") {
+    const { count } = await office.supabase.from("strategy_objectives").select("id", { count: "exact", head: true }).eq("plan_id", planId);
+    if (!count) fail(BACK, "The group strategy is not in this plan yet, so there is nothing to mirror. It needs to be uploaded and confirmed first.");
+  }
+
+  const name = upload ? upload.name : "";
+  const title = (optional(form, "title") ?? (upload ? name.replace(/\.[^.]+$/, "") : role ? `${role} strategy` : kind === "master" ? "Group strategy" : "My strategy")).slice(0, 200);
+  const path = upload ? `${office.org.id}/${planId}/${randomUUID().slice(0, 8)}-${safeFileName(name)}` : null;
+  const contentText = upload ? (check!.ok && check!.isText ? (await upload.text()).slice(0, 200000) : text || null) : text;
+  const { data, error } = await office.supabase.from("strategy_documents").insert({
+    org_id: office.org.id, plan_id: planId, membership_id: office.membership.id, kind, title: title.length >= 2 ? title : "Strategy",
+    role_title: role, file_name: upload ? name.slice(0, 255) : null, mime: check?.ok ? check.mime : null, size_bytes: upload?.size ?? null,
+    storage_path: path, content_text: contentText,
+  }).select("id").single<{ id: string }>();
+  if (error || !data) fail(BACK, explain(error));
+  if (upload && path && check?.ok) {
+    const up = await office.supabase.storage.from("strategy-docs").upload(path, upload, { contentType: check.mime, upsert: false });
+    if (up.error) {
+      await office.supabase.from("strategy_documents").delete().eq("id", data.id);
+      fail(BACK, `The upload failed: ${up.error.message}`);
+    }
+  }
+  revalidatePath("/strategy");
+  redirect(`/strategy/documents/${data.id}?notice=${encodeURIComponent("Uploaded. The Executive Assistant reads it at the next review and drafts the goals and KPIs for you to check.")}`);
+}
+
+export async function confirmStrategyDraft(form: FormData) {
+  const office = await requireOffice();
+  const id = str(form, "id");
+  if (!uuid.safeParse(id).success) fail("/strategy", "That strategy document was not found.");
+  const to = `/strategy/documents/${id}`;
+  const count = Number(str(form, "count"));
+  const keep = new Set(form.getAll("keep").map((v) => Number(v)));
+  const skip = Array.from({ length: Number.isInteger(count) && count > 0 && count <= 60 ? count : 0 }, (_, i) => i).filter((i) => !keep.has(i));
+  const { data, error } = await office.supabase.rpc("confirm_strategy_draft", { p_document: id, p_skip: skip });
+  if (error) fail(to, explain(error));
+  const { data: doc } = await office.supabase.from("strategy_documents").select("plan_id").eq("id", id).single<{ plan_id: string }>();
+  revalidatePath("/strategy");
+  done(doc ? `/strategy/${doc.plan_id}` : to, `${data} ${data === 1 ? "goal" : "goals"} added to the plan, with their KPIs. Owners can now enter figures.`);
+}
+
+export async function redoStrategyDraft(form: FormData) {
+  const office = await requireOffice();
+  const id = str(form, "id");
+  if (!uuid.safeParse(id).success) fail("/strategy", "That strategy document was not found.");
+  const to = `/strategy/documents/${id}`;
+  const { error } = await office.supabase.rpc("redo_strategy_draft", { p_document: id });
+  if (error) fail(to, explain(error));
+  revalidatePath(to);
+  done(to, "A fresh draft will be made at the next review.");
+}
+
+export async function deleteStrategyDocument(form: FormData) {
+  const office = await requireOffice();
+  const id = str(form, "id");
+  if (!uuid.safeParse(id).success) fail("/strategy", "That strategy document was not found.");
+  const { data: doc } = await office.supabase.from("strategy_documents").select("storage_path, status").eq("id", id).maybeSingle<{ storage_path: string | null; status: string }>();
+  if (!doc) fail("/strategy/upload", "That strategy document was not found.");
+  if (doc.storage_path) await office.supabase.storage.from("strategy-docs").remove([doc.storage_path]);
+  const { error, count } = await office.supabase.from("strategy_documents").delete({ count: "exact" }).eq("id", id);
+  if (error || !count) fail(`/strategy/documents/${id}`, explain(error) || "You can't remove that document.");
+  revalidatePath("/strategy");
+  done("/strategy/upload", doc.status === "confirmed" ? "Document removed. The goals it added stay in the plan." : "Document removed.");
 }

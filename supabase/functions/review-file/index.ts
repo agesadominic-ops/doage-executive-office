@@ -1,6 +1,6 @@
-// Supabase Edge Function: hands a file attached to a Decision Room request to the scheduled review, so
-// photos and documents can be read. Only files listed in public.decision_files are served, and only to a
-// caller holding the shared review token.
+// Supabase Edge Function: hands a file to the scheduled review, so photos and documents can be read: a file
+// attached to a Decision Room request (public.decision_files) or an uploaded strategy document
+// (public.strategy_documents, with "kind": "strategy"). Served only to a caller holding the shared review token.
 import postgres from "npm:postgres@3.4.7";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
@@ -17,12 +17,15 @@ async function authorised(req: Request) {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   if (!(await authorised(req))) return new Response("Forbidden", { status: 403 });
-  const { id } = await req.json().catch(() => ({ id: null }));
+  const { id, kind } = await req.json().catch(() => ({ id: null, kind: null }));
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return new Response("Bad request", { status: 400 });
-  const [file] = await sql`select storage_path, mime from public.decision_files where id = ${id}`;
+  const strategy = kind === "strategy";
+  const [file] = strategy
+    ? await sql`select storage_path, mime from public.strategy_documents where id = ${id} and storage_path is not null`
+    : await sql`select storage_path, mime from public.decision_files where id = ${id}`;
   if (!file) return new Response("Not found", { status: 404 });
   const path = String(file.storage_path).split("/").map(encodeURIComponent).join("/");
-  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/decision-files/${path}`, { headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY } });
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${strategy ? "strategy-docs" : "decision-files"}/${path}`, { headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY } });
   if (!res.ok) return new Response("File missing", { status: 404 });
-  return new Response(res.body, { headers: { "Content-Type": String(file.mime), "Cache-Control": "no-store" } });
+  return new Response(res.body, { headers: { "Content-Type": String(file.mime ?? "application/octet-stream"), "Cache-Control": "no-store" } });
 });
